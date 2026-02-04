@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zenith Workspace | Kanban Board</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { 
+            font-family: 'Inter', sans-serif; 
+            overflow: hidden;
+            background: linear-gradient(135deg, #e0e7ff 0%, #d1d5db 100%);
+        }
+        
+        .sidebar-transition { 
+            transition: width 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.4s ease; 
+        }
+        
+        /* --- TREE LINES - MATCHES INDEX.HTML --- */
+        .tree-line {
+            position: absolute;
+            left: 20px;
+            top: 0;
+            bottom: 0;
+            width: 1.5px;
+            background: #d1d1d6;
+            border-radius: 2px;
+        }
+        .tree-item {
+            position: relative;
+            padding-left: 38px;
+            margin-bottom: 2px;
+        }
+        .tree-item::before {
+            content: '';
+            position: absolute;
+            left: 20px;
+            top: 50%;
+            width: 14px;
+            height: 1.5px;
+            background: #d1d1d6;
+        }
+        
+        #sidebarTree::-webkit-scrollbar,
+        #sidebar .flex-grow::-webkit-scrollbar { display: none; }
+        #sidebarTree { 
+            max-height: 350px; 
+            overflow-y: auto; 
+            padding-bottom: 10px; 
+            padding-top: 8px; /* Added space at top */
+        }
+        
+        .arrow-rotate { transform: rotate(-90deg); transition: transform 0.2s ease; }
+        .folder-open .arrow-rotate { transform: rotate(0deg); }
+        
+        /* 4-Column Kanban Layout */
+        .kanban-container {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1.5rem;
+            height: 100%;
+        }
+        
+        .kanban-column {
+            background: rgba(255, 255, 255, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            border-radius: 32px;
+            backdrop-filter: blur(12px);
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            height: 100%;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.02), 0 2px 4px -1px rgba(0, 0, 0, 0.02);
+        }
+        
+        .kanban-column:hover {
+            background: rgba(255, 255, 255, 0.5);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05), 0 10px 10px -5px rgba(0, 0, 0, 0.01);
+        }
+        
+        .kanban-column.drag-over {
+            background: rgba(255, 255, 255, 0.8);
+            border: 2px dashed rgba(99, 102, 241, 0.4);
+            transform: scale(1.02);
+            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+        }
+        
+        .col-todo { 
+            border-top: 4px solid #94a3b8; 
+            background: linear-gradient(180deg, rgba(248, 250, 252, 0.8) 0%, rgba(255, 255, 255, 0.4) 100%);
+        }
+        .col-progress { 
+            border-top: 4px solid #f59e0b; 
+            background: linear-gradient(180deg, rgba(255, 251, 235, 0.8) 0%, rgba(255, 255, 255, 0.4) 100%);
+        }
+        .col-review { 
+            border-top: 4px solid #8b5cf6; 
+            background: linear-gradient(180deg, rgba(245, 243, 255, 0.8) 0%, rgba(255, 255, 255, 0.4) 100%);
+        }
+        .col-completed { 
+            border-top: 4px solid #10b981; 
+            background: linear-gradient(180deg, rgba(236, 253, 245, 0.8) 0%, rgba(255, 255, 255, 0.4) 100%);
+        }
+        
+        .task-card {
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            border-radius: 20px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            flex-shrink: 0;
+            overflow: hidden;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.02), 0 1px 2px 0 rgba(0, 0, 0, 0.02);
+            position: relative;
+        }
+        
+        .task-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .task-card:hover {
+            transform: translateY(-4px) scale(1.02);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            border-color: rgba(99, 102, 241, 0.2);
+        }
+        
+        .task-card:hover::before {
+            background: linear-gradient(90deg, #6366f1, #8b5cf6);
+        }
+        
+        .task-card.dragging {
+            opacity: 0.7;
+            transform: rotate(3deg) scale(0.98);
+            cursor: grabbing;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        }
+        
+        .priority-badge {
+            font-size: 0.65rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            padding: 0.35rem 0.75rem;
+            border-radius: 9999px;
+            border: 1.5px solid;
+            backdrop-filter: blur(4px);
+        }
+        
+        .priority-high {
+            background: rgba(254, 226, 226, 0.8);
+            color: #dc2626;
+            border-color: rgba(220, 38, 38, 0.2);
+        }
+        
+        .priority-medium {
+            background: rgba(254, 243, 199, 0.8);
+            color: #d97706;
+            border-color: rgba(217, 119, 6, 0.2);
+        }
+        
+        .priority-low {
+            background: rgba(219, 234, 254, 0.8);
+            color: #2563eb;
+            border-color: rgba(37, 99, 235, 0.2);
+        }
+        
+        .column-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+            background: rgba(255, 255, 255, 0.5);
+        }
+        
+        .column-title {
+            font-weight: 700;
+            font-size: 0.95rem;
+            letter-spacing: -0.025em;
+        }
+        
+        .task-count {
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            color: #6b7280;
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+        }
+        
+        .custom-scroll {
+            overflow-y: auto;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+            padding: 1rem;
+        }
+        .custom-scroll::-webkit-scrollbar { 
+            display: none;
+        }
+        
+        .modal-bg { 
+            background: rgba(15, 23, 42, 0.4); 
+            backdrop-filter: blur(16px);
+        }
+        
+        .empty-state {
+            border: 2px dashed rgba(0, 0, 0, 0.08);
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 16px;
+            height: 140px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #9ca3af;
+            font-size: 0.875rem;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+        
+        .empty-state:hover {
+            border-color: rgba(99, 102, 241, 0.3);
+            background: rgba(255, 255, 255, 0.5);
+            color: #6b7280;
+        }
+        
+        @keyframes confetti-fall {
+            0% { transform: translateY(-100px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti {
+            position: fixed;
+            width: 12px;
+            height: 12px;
+            pointer-events: none;
+            z-index: 9999;
+            animation: confetti-fall 3s linear forwards;
+            border-radius: 50%;
+        }
+        
+        .cropper-container {
+            width: 100%;
+            height: 400px;
+            background: #f3f4f6;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .cropper-view-box,
+        .cropper-face {
+            border-radius: 8px;
+        }
+        .image-preview {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            border-radius: 12px;
+            display: none;
+        }
+        .image-preview.has-image {
+            display: block;
+        }
+        
+        .task-image-container {
+            position: relative;
+            overflow: hidden;
+            border-radius: 12px 12px 0 0;
+        }
+        
+        .task-image {
+            width: 100%;
+            height: 140px;
+            object-fit: cover;
+            transition: transform 0.3s ease;
+        }
+        
+        .task-card:hover .task-image {
+            transform: scale(1.05);
+        }
+        
+        .task-image-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.1) 100%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        
+        .task-card:hover .task-image-overlay {
+            opacity: 1;
+        }
+        
+        /* Active nav item indicator */
+        .icon-box.active { color: white; }
+    </style>
+</head>
+<body class="h-screen flex p-4 gap-4 overflow-hidden text-[#18181b]">
+
+    <!-- Command Bar - MATCHES INDEX.HTML -->
+ <nav id="commandBar" class="w-[72px] bg-[#09090b] rounded-[24px] flex flex-col items-center py-6 relative z-[1000] transition-all duration-300 hover:w-[76px]">
+        <div id="navPill" class="absolute left-0 w-1 h-5 bg-white rounded-r-md transition-all duration-[400ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] opacity-0 top-0"></div>
+        <div class="icon-box w-full h-[60px] flex justify-center items-center cursor-pointer text-[#52525b] hover:text-[#a1a1aa] transition-colors relative" data-idx="0" onclick="handleNavigation(this, true)"><i data-lucide="menu"></i></div>
+        <div class="icon-box w-full h-[60px] flex justify-center items-center cursor-pointer text-white transition-colors relative active" data-idx="1" onclick="handleNavigation(this, false)"><i data-lucide="layout-grid" onclick="window.location.href='dashboard.html'"></i></div>
+        <div class="icon-box w-full h-[60px] flex justify-center items-center cursor-pointer text-[#52525b] hover:text-[#a1a1aa] transition-colors relative" data-idx="2" onclick="window.location.href='kanban.html'"><i data-lucide="list-todo"></i></div>
+        <div class="icon-box w-full h-[60px] flex justify-center items-center cursor-pointer text-[#52525b] hover:text-[#a1a1aa] transition-colors relative" data-idx="3" onclick="handleNavigation(this, false)"><i data-lucide="pie-chart"></i></div>
+        <div class="mt-auto flex flex-col items-center w-full">
+            <div class="icon-box w-full h-[60px] flex justify-center items-center cursor-pointer text-[#52525b] hover:text-[#a1a1aa] transition-colors relative" data-idx="4" onclick="handleNavigation(this, false)"><i data-lucide="user-cog"></i></div>
+            <div class="w-full h-[60px] flex justify-center items-center cursor-pointer text-red-500/70 hover:text-red-500 transition-colors" onclick="alert('Logging out...')"><i data-lucide="log-out" size="20"></i></div>
+        </div>
+    </nav>
+    <!-- Sidebar - MATCHES INDEX.HTML STRUCTURE -->
+    <aside id="sidebar" class="sidebar-transition w-[320px] bg-[#e4e4e7] rounded-[32px] border border-white/40 flex flex-col overflow-hidden shadow-sm">
+        <div class="min-w-[320px] p-8 h-full flex flex-col">
+            <div class="flex items-center gap-3 mb-6">
+                <div class="w-11 h-11 rounded-2xl bg-white border border-black/5 flex items-center justify-center font-bold shadow-sm">Z</div>
+                <div><p class="text-sm font-semibold">Main Studio ⌄</p><p class="text-[11px] text-[#71717a]">Pro Plan Member</p></div>
+            </div>
+
+            <div class="bg-black/5 rounded-2xl px-[14px] py-2.5 flex items-center gap-2.5 mb-6 focus-within:bg-white transition-all border border-transparent focus-within:border-black/10">
+                <i data-lucide="search" size="16" class="text-[#a1a1aa]"></i>
+                <input type="text" id="sidebarSearch" oninput="filterSidebar()" placeholder="Search directory..." class="bg-transparent border-none outline-none text-sm w-full">
+            </div>
+
+            <div class="flex-grow flex flex-col overflow-hidden">
+                <p class="text-[11px] font-bold text-[#71717a] uppercase tracking-wider mb-4 ml-2">Filesystem</p>
+                
+                <div id="folderContainer" class="folder-open flex flex-col overflow-hidden">
+                    <div onclick="toggleFolder()" class="flex items-center justify-between px-3 py-2 rounded-xl bg-white/50 border border-black/5 text-sm font-medium mb-2 cursor-pointer hover:bg-white transition-colors shrink-0">
+                        <div class="flex items-center gap-2.5">
+                            <i data-lucide="chevron-down" size="14" class="arrow-rotate text-[#71717a]"></i>
+                            <i data-lucide="folder" size="16" class="text-blue-500"></i>
+                            <span>Recent Tasks</span>
+                        </div>
+                        <span id="sidebarCount" class="text-[10px] bg-black/5 px-2 py-0.5 rounded-full">0</span>
+                    </div>
+
+                    <!-- FIXED: Tree line positioned correctly -->
+                    <div id="treeWrapper" class="relative ml-2 overflow-hidden transition-all duration-300">
+                        <div class="tree-line" style="top: 8px; bottom: 10px;"></div>
+                        <div id="sidebarTree" class="space-y-1">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-6 p-5 rounded-[20px] bg-white/40 border border-black/5 shadow-sm shrink-0">
+                <p class="text-xs font-semibold text-[#18181b]">Sync Status</p>
+                <div class="w-full h-1 bg-[#d1d1d6] rounded-full my-2.5 overflow-hidden"><div class="w-full h-full bg-black"></div></div>
+                <p class="text-[10px] text-[#71717a]">Updated Just Now</p>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-grow bg-white/30 rounded-[32px] border border-white/50 flex flex-col overflow-hidden relative">
+        <!-- Header -->
+        <div class="px-10 pt-10 pb-6 flex justify-between items-center bg-gradient-to-b from-white/20 to-transparent">
+            <div>
+                <h1 class="text-3xl font-bold text-black tracking-tight">Studio Board</h1>
+                <p class="text-sm text-[#71717a] mt-1" id="taskCount">0 tasks found</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <button onclick="openAddModal()" class="bg-[#09090b] text-white px-6 py-3 rounded-2xl font-semibold shadow-lg hover:-translate-y-1 transition-all flex items-center gap-2">
+                    <i data-lucide="plus-circle" size="18"></i> Add Task
+                </button>
+            </div>
+        </div>
+
+        <!-- Kanban Columns - 4 Columns with Review -->
+        <div class="flex-grow overflow-y-auto px-10 pb-10">
+            <div class="kanban-container h-full min-h-0">
+                
+                <!-- Todo -->
+                <div class="kanban-column col-todo flex flex-col" data-status="todo" ondragover="handleDragOver(event)" ondrop="handleDrop(event)" ondragleave="handleDragLeave(event)">
+                    <div class="column-header flex items-center justify-between shrink-0">
+                        <div class="flex items-center gap-3">
+                            <div class="w-3 h-3 rounded-full bg-slate-400 ring-4 ring-slate-100"></div>
+                            <h3 class="column-title text-slate-700">To Do</h3>
+                            <span id="count-todo" class="task-count">0</span>
+                        </div>
+                        <button onclick="quickAdd('todo')" class="text-gray-400 hover:text-slate-600 hover:bg-slate-100 p-2 rounded-lg transition-all">
+                            <i data-lucide="plus" size="18"></i>
+                        </button>
+                    </div>
+                    <div id="column-todo" class="flex-1 overflow-y-auto custom-scroll space-y-4 min-h-0"></div>
+                </div>
+
+                <!-- In Progress -->
+                <div class="kanban-column col-progress flex flex-col" data-status="progress" ondragover="handleDragOver(event)" ondrop="handleDrop(event)" ondragleave="handleDragLeave(event)">
+                    <div class="column-header flex items-center justify-between shrink-0">
+                        <div class="flex items-center gap-3">
+                            <div class="w-3 h-3 rounded-full bg-amber-500 ring-4 ring-amber-100"></div>
+                            <h3 class="column-title text-amber-700">On Progress</h3>
+                            <span id="count-progress" class="task-count">0</span>
+                        </div>
+                        <button onclick="quickAdd('progress')" class="text-gray-400 hover:text-amber-600 hover:bg-amber-50 p-2 rounded-lg transition-all">
+                            <i data-lucide="plus" size="18"></i>
+                        </button>
+                    </div>
+                    <div id="column-progress" class="flex-1 overflow-y-auto custom-scroll space-y-4 min-h-0"></div>
+                </div>
+
+                <!-- Review - NEW COLUMN -->
+                <div class="kanban-column col-review flex flex-col" data-status="review" ondragover="handleDragOver(event)" ondrop="handleDrop(event)" ondragleave="handleDragLeave(event)">
+                    <div class="column-header flex items-center justify-between shrink-0">
+                        <div class="flex items-center gap-3">
+                            <div class="w-3 h-3 rounded-full bg-violet-500 ring-4 ring-violet-100"></div>
+                            <h3 class="column-title text-violet-700">Review</h3>
+                            <span id="count-review" class="task-count">0</span>
+                        </div>
+                        <button onclick="quickAdd('review')" class="text-gray-400 hover:text-violet-600 hover:bg-violet-50 p-2 rounded-lg transition-all">
+                            <i data-lucide="plus" size="18"></i>
+                        </button>
+                    </div>
+                    <div id="column-review" class="flex-1 overflow-y-auto custom-scroll space-y-4 min-h-0"></div>
+                </div>
+
+                <!-- Completed -->
+                <div class="kanban-column col-completed flex flex-col" data-status="completed" ondragover="handleDragOver(event)" ondrop="handleDrop(event)" ondragleave="handleDragLeave(event)">
+                    <div class="column-header flex items-center justify-between shrink-0">
+                        <div class="flex items-center gap-3">
+                            <div class="w-3 h-3 rounded-full bg-emerald-500 ring-4 ring-emerald-100"></div>
+                            <h3 class="column-title text-emerald-700">Completed</h3>
+                            <span id="count-completed" class="task-count">0</span>
+                        </div>
+                        <button class="text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 p-2 rounded-lg transition-all">
+                            <i data-lucide="check-circle" size="18"></i>
+                        </button>
+                    </div>
+                    <div id="column-completed" class="flex-1 overflow-y-auto custom-scroll space-y-4 min-h-0"></div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Add/Edit Task Modal -->
+    <div id="taskModal" class="hidden fixed inset-0 z-[2000] modal-bg flex items-center justify-center p-6">
+        <div class="bg-white w-full max-w-md rounded-[32px] p-8 shadow-2xl scale-95 transition-all duration-300" id="modalContent">
+            <h2 id="modalTitle" class="text-xl font-bold mb-6">Create New Task</h2>
+            
+            <!-- Image Upload Section -->
+            <div class="mb-6">
+                <div class="relative">
+                    <img id="imagePreview" class="image-preview" alt="Preview">
+                    <div id="uploadPlaceholder" class="border-2 border-dashed border-gray-300 rounded-2xl p-10 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50/30 transition-all" onclick="document.getElementById('imageInput').click()">
+                        <div class="w-14 h-14 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-3">
+                            <i data-lucide="image-plus" size="24" class="text-blue-500"></i>
+                        </div>
+                        <p class="text-sm font-semibold text-gray-700">Click to upload image</p>
+                        <p class="text-xs text-gray-400 mt-1">JPG, PNG up to 5MB</p>
+                    </div>
+                    <button id="removeImageBtn" onclick="removeImage()" class="hidden absolute top-3 right-3 bg-red-500 text-white p-2.5 rounded-xl hover:bg-red-600 transition-colors shadow-lg">
+                        <i data-lucide="trash-2" size="16"></i>
+                    </button>
+                    <button id="changeImageBtn" onclick="document.getElementById('imageInput').click()" class="hidden absolute top-3 left-3 bg-black/80 text-white px-4 py-2 rounded-xl text-xs font-semibold hover:bg-black transition-colors backdrop-blur-sm">
+                        Change
+                    </button>
+                </div>
+                <input type="file" id="imageInput" accept="image/*" class="hidden" onchange="handleImageSelect(event)">
+            </div>
+
+            <div class="space-y-5">
+                <input type="text" id="taskTitle" placeholder="Task Title" class="w-full bg-[#f4f4f5] border-none rounded-xl p-4 outline-none text-sm">
+                <textarea id="taskDesc" rows="3" placeholder="Description..." class="w-full bg-[#f4f4f5] border-none rounded-xl p-4 outline-none text-sm resize-none"></textarea>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <select id="taskStatus" class="w-full bg-[#f4f4f5] border-none rounded-xl p-4 outline-none text-sm cursor-pointer">
+                        <option value="todo">To Do</option>
+                        <option value="progress">On Progress</option>
+                        <option value="review">Review</option>
+                        <option value="completed">Completed</option>
+                    </select>
+                    <select id="taskPriority" class="w-full bg-[#f4f4f5] border-none rounded-xl p-4 outline-none text-sm cursor-pointer">
+                        <option value="low">Low Priority</option>
+                        <option value="medium">Medium Priority</option>
+                        <option value="high">High Priority</option>
+                    </select>
+                </div>
+
+                <div class="flex gap-4 pt-4">
+                    <button onclick="closeTaskModal()" class="flex-1 py-4 text-sm font-semibold text-[#71717a] hover:bg-black/5 rounded-2xl">Cancel</button>
+                    <button onclick="saveTask()" class="flex-1 py-4 text-sm font-semibold bg-[#09090b] text-white rounded-2xl">Save Task</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Image Crop Modal -->
+    <div id="cropModal" class="hidden fixed inset-0 z-[60] bg-black/95 flex items-center justify-center p-6">
+        <div class="bg-white w-full max-w-3xl rounded-[32px] p-8 shadow-2xl">
+            <div class="flex items-center justify-between mb-6">
+                <h3 class="text-xl font-bold text-gray-900">Crop Image</h3>
+                <button onclick="closeCropModal()" class="p-2 hover:bg-gray-100 rounded-full transition-colors">
+                    <i data-lucide="x" size="20"></i>
+                </button>
+            </div>
+            <div class="cropper-container rounded-2xl overflow-hidden">
+                <img id="cropImage" src="" alt="Image to crop">
+            </div>
+            <div class="flex gap-3 mt-6 justify-end">
+                <button onclick="closeCropModal()" class="px-6 py-3 text-sm font-bold text-gray-600 hover:bg-gray-100 rounded-xl transition-colors">Cancel</button>
+                <button onclick="applyCrop()" class="px-6 py-3 text-sm font-bold bg-gray-900 text-white rounded-xl hover:bg-gray-800 transition-colors shadow-lg">Apply Crop</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- View Task Modal -->
+    <div id="viewTaskModal" class="hidden fixed inset-0 z-[2000] modal-bg flex items-center justify-center p-6">
+        <div class="bg-white w-full max-w-2xl rounded-[32px] shadow-2xl relative max-h-[90vh] overflow-y-auto" id="viewModalContent">
+            <button onclick="closeViewModal()" class="absolute top-6 right-6 z-10 bg-white/80 p-2 rounded-full text-gray-400 hover:text-gray-600 hover:bg-white transition-all shadow-sm">
+                <i data-lucide="x" size="20"></i>
+            </button>
+            
+            <div id="viewImageContainer" class="hidden w-full h-64 relative">
+                <img id="viewTaskImage" src="" alt="Task Image" class="w-full h-full object-cover">
+                <div class="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent"></div>
+            </div>
+            
+            <div class="p-8">
+                <div class="flex items-center gap-3 mb-4">
+                    <span id="viewTaskPriority" class="priority-badge">Priority</span>
+                    <span class="text-gray-400">•</span>
+                    <p id="viewTaskDate" class="text-sm text-gray-500 flex items-center gap-2 font-medium">
+                        <i data-lucide="clock" size="14"></i>
+                        <span>Date</span>
+                    </p>
+                </div>
+                
+                <h2 id="viewTaskTitle" class="text-3xl font-bold mb-4 text-gray-900">Task Title</h2>
+                
+                <div class="bg-gray-50 rounded-2xl p-6 mb-8 border border-gray-100">
+                    <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Description</h3>
+                    <p id="viewTaskDesc" class="text-gray-700 leading-relaxed">Task description goes here...</p>
+                </div>
+
+                <div class="flex items-center justify-between pt-6 border-t border-gray-100">
+                    <div class="flex items-center gap-3">
+                        <div class="flex -space-x-2">
+                            <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 border-2 border-white flex items-center justify-center text-xs text-white font-bold shadow-md">JD</div>
+                            <div class="w-10 h-10 rounded-full bg-gradient-to-br from-purple-400 to-purple-600 border-2 border-white flex items-center justify-center text-xs text-white font-bold shadow-md">AL</div>
+                        </div>
+                        <span class="text-sm text-gray-500 font-medium ml-2">Assigned to team</span>
+                    </div>
+                    
+                    <div class="flex gap-3">
+                        <button onclick="editCurrentTask()" class="px-6 py-3 text-sm font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-xl transition-colors flex items-center gap-2">
+                            <i data-lucide="edit-2" size="16"></i>
+                            Edit
+                        </button>
+                        <button id="viewDeleteBtn" class="px-6 py-3 text-sm font-bold text-red-600 bg-red-50 hover:bg-red-100 rounded-xl transition-colors flex items-center gap-2">
+                            <i data-lucide="trash-2" size="16"></i>
+                            Delete
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let tasks = JSON.parse(localStorage.getItem('zenith_tasks')) || [];
+        let draggedTaskId = null;
+        let draggedElement = null;
+        let currentViewTaskId = null;
+        let currentEditId = null;
+        let cropper = null;
+        let currentImageBase64 = null;
+        let isFolderOpen = true;
+        
+        // Initialize with sample data if empty
+        if (tasks.length === 0) {
+            tasks = [
+                {id: 1, title: "CRM Layout Design", desc: "Design the main dashboard layout with modern UI components", status: "todo", priority: "high", date: "Today", time: "10:30", timestamp: Date.now(), image: null},
+                {id: 2, title: "API Integration", desc: "Connect frontend with backend APIs and test endpoints", status: "progress", priority: "medium", date: "Today", time: "11:45", timestamp: Date.now() - 1000, image: null},
+                {id: 3, title: "Code Review", desc: "Review pull requests from team members", status: "review", priority: "high", date: "Today", time: "14:20", timestamp: Date.now() - 2000, image: null},
+                {id: 4, title: "User Testing", desc: "Test with 5 users and gather feedback", status: "completed", priority: "low", date: "Yesterday", time: "09:15", timestamp: Date.now() - 86400000, image: null}
+            ];
+            localStorage.setItem('zenith_tasks', JSON.stringify(tasks));
+        }
+
+        function handleNavigation(element, isToggle) {
+            document.querySelectorAll('.icon-box').forEach(box => { 
+                box.classList.remove('text-white', 'active'); 
+                box.classList.add('text-[#52525b]'); 
+            });
+            element.classList.add('text-white', 'active');
+            const pill = document.getElementById('navPill');
+            if (pill) { 
+                pill.style.opacity = '1'; 
+                pill.style.transform = `translateY(${element.offsetTop + 20}px)`; 
+            }
+            if (isToggle) { 
+                const sidebar = document.getElementById('sidebar'); 
+                sidebar.classList.toggle('w-0'); 
+                sidebar.classList.toggle('opacity-0'); 
+            }
+        }
+
+        function toggleFolder() {
+            const container = document.getElementById('folderContainer');
+            const wrapper = document.getElementById('treeWrapper');
+            isFolderOpen = !isFolderOpen;
+            if (isFolderOpen) {
+                container.classList.add('folder-open');
+                wrapper.style.maxHeight = '500px';
+                wrapper.style.opacity = '1';
+            } else {
+                container.classList.remove('folder-open');
+                wrapper.style.maxHeight = '0px';
+                wrapper.style.opacity = '0';
+            }
+        }
+
+        function render() {
+            const cols = {
+                todo: document.getElementById('column-todo'),
+                progress: document.getElementById('column-progress'),
+                review: document.getElementById('column-review'),
+                completed: document.getElementById('column-completed')
+            };
+            
+            Object.values(cols).forEach(c => c.innerHTML = '');
+            
+            const counts = { todo: 0, progress: 0, review: 0, completed: 0 };
+            tasks.forEach(t => { if (counts[t.status] !== undefined) counts[t.status]++; });
+            
+            document.getElementById('count-todo').textContent = counts.todo;
+            document.getElementById('count-progress').textContent = counts.progress;
+            document.getElementById('count-review').textContent = counts.review;
+            document.getElementById('count-completed').textContent = counts.completed;
+            document.getElementById('sidebarCount').textContent = tasks.length;
+            document.getElementById('taskCount').textContent = `${tasks.length} active tasks`;
+
+            tasks.forEach((task) => {
+                const card = document.createElement('div');
+                card.className = 'task-card';
+                card.draggable = true;
+                card.dataset.taskId = task.id;
+                card.ondragstart = (e) => handleDragStart(e, task.id);
+                card.ondragend = handleDragEnd;
+                
+                card.onclick = (e) => {
+                    if (!draggedTaskId) {
+                        openViewModal(task);
+                    }
+                };
+                
+                const priorityClass = task.priority === 'high' ? 'priority-high' : 
+                                    task.priority === 'medium' ? 'priority-medium' : 'priority-low';
+                
+                const imageHtml = task.image ? `
+                    <div class="task-image-container">
+                        <img src="${task.image}" class="task-image" alt="Task image">
+                        <div class="task-image-overlay"></div>
+                    </div>
+                    <div class="px-5 pt-4 pb-5">
+                ` : `<div class="p-5">`;
+                
+                const closeHtml = `</div>`;
+                
+                card.innerHTML = `
+                    ${imageHtml}
+                        <div class="flex justify-between items-start mb-3 pointer-events-none">
+                            <span class="priority-badge ${priorityClass}">${task.priority}</span>
+                            <button onclick="event.stopPropagation(); deleteTask(${task.id})" class="text-gray-300 hover:text-red-500 transition-colors pointer-events-auto p-1 -mr-1 rounded-lg hover:bg-red-50">
+                                <i data-lucide="trash-2" size="14"></i>
+                            </button>
+                        </div>
+                        <h4 class="font-bold text-base mb-2 text-gray-900 line-clamp-1 pointer-events-none leading-tight">${task.title}</h4>
+                        <p class="text-sm text-gray-500 line-clamp-2 mb-4 pointer-events-none leading-relaxed">${task.desc}</p>
+                        <div class="flex items-center justify-between pt-3 border-t border-gray-100 pointer-events-none">
+                            <div class="flex -space-x-1.5">
+                                <div class="w-6 h-6 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 border-2 border-white flex items-center justify-center text-[9px] text-white font-bold shadow-sm">JD</div>
+                                <div class="w-6 h-6 rounded-full bg-gradient-to-br from-purple-400 to-purple-600 border-2 border-white flex items-center justify-center text-[9px] text-white font-bold shadow-sm">AL</div>
+                            </div>
+                            <div class="flex items-center gap-1.5 text-xs text-gray-400 font-medium">
+                                <i data-lucide="calendar" size="12"></i>
+                                <span>${task.date}</span>
+                            </div>
+                        </div>
+                    ${closeHtml}
+                `;
+                
+                if (cols[task.status]) cols[task.status].appendChild(card);
+            });
+
+            Object.keys(cols).forEach(key => {
+                if (cols[key].children.length === 0) {
+                    cols[key].innerHTML = `<div class="empty-state"><div class="text-center"><i data-lucide="inbox" size="32" class="mx-auto mb-2 opacity-50"></i><p>No tasks yet</p></div></div>`;
+                }
+            });
+
+            renderSidebar();
+            lucide.createIcons();
+        }
+
+        function handleImageSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            if (!file.type.startsWith('image/')) {
+                alert('Please select an image file');
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                openCropModal(e.target.result);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function openCropModal(imageSrc) {
+            document.getElementById('cropModal').classList.remove('hidden');
+            const cropImg = document.getElementById('cropImage');
+            cropImg.src = imageSrc;
+            
+            if (cropper) {
+                cropper.destroy();
+            }
+            
+            cropper = new Cropper(cropImg, {
+                aspectRatio: 16 / 9,
+                viewMode: 1,
+                autoCropArea: 0.8,
+                responsive: true,
+                guides: true,
+                highlight: false,
+                background: false,
+                cropBoxResizable: true
+            });
+        }
+
+        function closeCropModal() {
+            document.getElementById('cropModal').classList.add('hidden');
+            if (cropper) {
+                cropper.destroy();
+                cropper = null;
+            }
+            document.getElementById('imageInput').value = '';
+        }
+
+        function applyCrop() {
+            if (!cropper) return;
+            
+            const canvas = cropper.getCroppedCanvas({
+                width: 800,
+                height: 450,
+                fillColor: '#fff',
+                imageSmoothingEnabled: true,
+                imageSmoothingQuality: 'high'
+            });
+            
+            currentImageBase64 = canvas.toDataURL('image/jpeg', 0.9);
+            updateImagePreview(currentImageBase64);
+            closeCropModal();
+        }
+
+        function updateImagePreview(imageSrc) {
+            const preview = document.getElementById('imagePreview');
+            const placeholder = document.getElementById('uploadPlaceholder');
+            const removeBtn = document.getElementById('removeImageBtn');
+            const changeBtn = document.getElementById('changeImageBtn');
+            
+            preview.src = imageSrc;
+            preview.classList.add('has-image');
+            placeholder.classList.add('hidden');
+            removeBtn.classList.remove('hidden');
+            changeBtn.classList.remove('hidden');
+        }
+
+        function removeImage() {
+            currentImageBase64 = null;
+            document.getElementById('imagePreview').classList.remove('has-image');
+            document.getElementById('uploadPlaceholder').classList.remove('hidden');
+            document.getElementById('removeImageBtn').classList.add('hidden');
+            document.getElementById('changeImageBtn').classList.add('hidden');
+            document.getElementById('imageInput').value = '';
+        }
+
+        function openAddModal() {
+            currentEditId = null;
+            currentImageBase64 = null;
+            document.getElementById('modalTitle').textContent = 'Create New Task';
+            document.getElementById('taskTitle').value = '';
+            document.getElementById('taskDesc').value = '';
+            document.getElementById('taskStatus').value = 'todo';
+            document.getElementById('taskPriority').value = 'medium';
+            removeImage();
+            document.getElementById('taskModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('modalContent').classList.add('scale-100'), 10);
+        }
+
+        function openEditModal(task) {
+            currentEditId = task.id;
+            currentImageBase64 = task.image || null;
+            document.getElementById('modalTitle').textContent = 'Edit Task';
+            document.getElementById('taskTitle').value = task.title;
+            document.getElementById('taskDesc').value = task.desc;
+            document.getElementById('taskStatus').value = task.status;
+            document.getElementById('taskPriority').value = task.priority;
+            
+            if (task.image) {
+                updateImagePreview(task.image);
+            } else {
+                removeImage();
+            }
+            
+            document.getElementById('taskModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('modalContent').classList.add('scale-100'), 10);
+        }
+
+        function closeTaskModal() {
+            document.getElementById('modalContent').classList.remove('scale-100');
+            setTimeout(() => {
+                document.getElementById('taskModal').classList.add('hidden');
+                currentEditId = null;
+                currentImageBase64 = null;
+            }, 200);
+        }
+
+        function saveTask() {
+            const title = document.getElementById('taskTitle').value.trim();
+            const desc = document.getElementById('taskDesc').value.trim();
+            const status = document.getElementById('taskStatus').value;
+            const priority = document.getElementById('taskPriority').value;
+            
+            if (!title) return;
+            
+            if (currentEditId) {
+                const taskIndex = tasks.findIndex(t => t.id === currentEditId);
+                if (taskIndex !== -1) {
+                    tasks[taskIndex].title = title;
+                    tasks[taskIndex].desc = desc;
+                    tasks[taskIndex].status = status;
+                    tasks[taskIndex].priority = priority;
+                    tasks[taskIndex].image = currentImageBase64;
+                    tasks[taskIndex].timestamp = Date.now();
+                }
+            } else {
+                tasks.push({
+                    id: Date.now(),
+                    title, 
+                    desc, 
+                    status, 
+                    priority,
+                    date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+                    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                    timestamp: Date.now(),
+                    image: currentImageBase64
+                });
+            }
+            
+            save();
+            closeTaskModal();
+        }
+
+        function openViewModal(task) {
+            currentViewTaskId = task.id;
+            document.getElementById('viewTaskTitle').textContent = task.title;
+            document.getElementById('viewTaskDesc').textContent = task.desc || 'No description provided';
+            document.getElementById('viewTaskDate').innerHTML = `<i data-lucide="clock" size="14"></i><span>${task.date} at ${task.time}</span>`;
+            
+            const priorityEl = document.getElementById('viewTaskPriority');
+            priorityEl.textContent = task.priority + ' Priority';
+            priorityEl.className = `priority-badge priority-${task.priority}`;
+            
+            const imgContainer = document.getElementById('viewImageContainer');
+            const img = document.getElementById('viewTaskImage');
+            if (task.image) {
+                img.src = task.image;
+                imgContainer.classList.remove('hidden');
+            } else {
+                imgContainer.classList.add('hidden');
+            }
+            
+            const deleteBtn = document.getElementById('viewDeleteBtn');
+            deleteBtn.onclick = () => {
+                if (confirm('Delete this task?')) {
+                    deleteTask(task.id);
+                    closeViewModal();
+                }
+            };
+            
+            document.getElementById('viewTaskModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('viewModalContent').classList.add('scale-100'), 10);
+            lucide.createIcons();
+        }
+
+        function editCurrentTask() {
+            const task = tasks.find(t => t.id === currentViewTaskId);
+            if (task) {
+                closeViewModal();
+                setTimeout(() => openEditModal(task), 100);
+            }
+        }
+
+        function closeViewModal() {
+            document.getElementById('viewModalContent').classList.remove('scale-100');
+            setTimeout(() => {
+                document.getElementById('viewTaskModal').classList.add('hidden');
+                currentViewTaskId = null;
+            }, 200);
+        }
+
+        function handleDragStart(e, taskId) {
+            draggedTaskId = taskId;
+            draggedElement = e.target;
+            e.target.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', taskId);
+            
+            setTimeout(() => {
+                e.target.style.opacity = '0.7';
+            }, 0);
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            const column = e.currentTarget;
+            column.classList.add('drag-over');
+            return false;
+        }
+
+        function handleDragLeave(e) {
+            const column = e.currentTarget;
+            if (!column.contains(e.relatedTarget)) {
+                column.classList.remove('drag-over');
+            }
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            const column = e.currentTarget;
+            column.classList.remove('drag-over');
+            
+            const newStatus = column.dataset.status;
+            const taskId = parseInt(draggedTaskId);
+            
+            if (taskId && newStatus) {
+                const taskIndex = tasks.findIndex(t => t.id === taskId);
+                if (taskIndex !== -1 && tasks[taskIndex].status !== newStatus) {
+                    tasks[taskIndex].status = newStatus;
+                    if (newStatus === 'completed') {
+                        triggerConfetti();
+                    }
+                    save();
+                }
+            }
+            return false;
+        }
+
+        function handleDragEnd(e) {
+            e.target.classList.remove('dragging');
+            e.target.style.opacity = '1';
+            draggedTaskId = null;
+            draggedElement = null;
+            document.querySelectorAll('.kanban-column').forEach(col => {
+                col.classList.remove('drag-over');
+            });
+        }
+
+        function triggerConfetti() {
+            const colors = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#6366f1', '#ec4899'];
+            for (let i = 0; i < 60; i++) {
+                const confetti = document.createElement('div');
+                confetti.className = 'confetti';
+                confetti.style.left = Math.random() * 100 + 'vw';
+                confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                confetti.style.animationDuration = (Math.random() * 2 + 2) + 's';
+                confetti.style.opacity = Math.random();
+                document.body.appendChild(confetti);
+                setTimeout(() => confetti.remove(), 4000);
+            }
+        }
+
+        function renderSidebar() {
+            const tree = document.getElementById('sidebarTree');
+            const sorted = [...tasks].sort((a, b) => b.timestamp - a.timestamp);
+            
+            tree.innerHTML = sorted.map(task => `
+                <div class="tree-item">
+                    <div onclick="openViewModalById(${task.id})" class="flex items-center gap-2 px-3 py-1.5 hover:bg-white/80 rounded-lg transition-all truncate cursor-pointer">
+                        <i data-lucide="file-text" size="12" class="text-blue-400"></i>
+                        <span class="text-[12px] text-[#3f3f46] truncate">${task.title}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function openViewModalById(taskId) {
+            const task = tasks.find(t => t.id === taskId);
+            if (task) openViewModal(task);
+        }
+
+        function filterSidebar() {
+            const query = document.getElementById('sidebarSearch').value.toLowerCase();
+            const items = document.querySelectorAll('.tree-item');
+            items.forEach(item => {
+                const text = item.textContent.toLowerCase();
+                item.style.display = text.includes(query) ? 'block' : 'none';
+            });
+        }
+
+        function deleteTask(id) {
+            tasks = tasks.filter(t => t.id !== id);
+            save();
+        }
+
+        function quickAdd(status) {
+            openAddModal();
+            document.getElementById('taskStatus').value = status;
+        }
+
+        function save() {
+            localStorage.setItem('zenith_tasks', JSON.stringify(tasks));
+            render();
+        }
+
+        // Listen for storage changes from other pages (like index.html)
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'zenith_tasks') {
+                tasks = JSON.parse(e.newValue) || [];
+                render();
+            }
+        });
+
+        window.onclick = (e) => {
+            const viewModal = document.getElementById('viewTaskModal');
+            const addModal = document.getElementById('taskModal');
+            const cropModal = document.getElementById('cropModal');
+            
+            if (e.target === viewModal) closeViewModal();
+            if (e.target === addModal) closeTaskModal();
+            if (e.target === cropModal) closeCropModal();
+        };
+
+        window.onload = () => {
+            render();
+            
+            // Set nav pill position
+            setTimeout(() => {
+                const pill = document.getElementById('navPill');
+                const active = document.querySelector('.icon-box.active');
+                if (pill && active) {
+                    pill.style.opacity = '1';
+                    pill.style.transform = `translateY(${active.offsetTop + 20}px)`;
+                }
+            }, 100);
+            
+            // Check for task ID in URL from index.html
+            const params = new URLSearchParams(window.location.search);
+            const viewTaskId = params.get('view');
+            if (viewTaskId) {
+                const task = tasks.find(t => t.id === parseInt(viewTaskId));
+                if (task) {
+                    setTimeout(() => openViewModal(task), 300);
+                }
+            }
+        };
+    </script>
+</body>
+</html>

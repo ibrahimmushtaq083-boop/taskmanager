@@ -1,0 +1,1397 @@
+<!DOCTYPE html>
+<html lang="en" class="">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kanban</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/remixicon/4.6.0/remixicon.css"
+        integrity="sha512-kJlvECunwXftkPwyvHbclArO8wszgBGisiLeuDFwNM8ws+wKIw0sv1os3ClWZOcrEB2eRXULYUsm8OVRGJKwGA=="
+        crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        vortex: {
+                            light: '#bbd2c5',
+                            mid: '#536976',
+                            dark: '#292e49',
+                        }
+                    },
+                    animation: {
+                        'float': 'float 6s ease-in-out infinite',
+                        'vortex-ray': 'vortex-ray 3s ease-out infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-20px)' },
+                        },
+                        'vortex-ray': {
+                            '0%': { transform: 'scale(0.8)', opacity: '0.5' },
+                            '100%': { transform: 'scale(1.2)', opacity: '0' },
+                        }
+                    },
+                    fontFamily: {
+                        'display': ['Inter', 'system-ui', 'sans-serif'],
+                        'body': ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+                    },
+                    fontSize: {
+                        'xs': ['0.75rem', { lineHeight: '1rem' }],
+                        'sm': ['0.875rem', { lineHeight: '1.25rem' }],
+                        'base': ['1rem', { lineHeight: '1.5rem' }],
+                        'lg': ['1.125rem', { lineHeight: '1.75rem' }],
+                        'xl': ['1.25rem', { lineHeight: '1.75rem' }],
+                        '2xl': ['1.5rem', { lineHeight: '2rem' }],
+                        '3xl': ['1.875rem', { lineHeight: '2.25rem' }],
+                        '4xl': ['2.25rem', { lineHeight: '2.5rem' }],
+                        '5xl': ['3rem', { lineHeight: '1' }],
+                        '6xl': ['3.75rem', { lineHeight: '1' }],
+                        '7xl': ['4.5rem', { lineHeight: '1' }],
+                        '8xl': ['6rem', { lineHeight: '1' }],
+                        '9xl': ['8rem', { lineHeight: '1' }],
+                    },
+                    screens: {
+                        '2xl': '1536px',
+                        '3xl': '1920px',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Hide Scrollbar for Chrome, Safari and Opera */
+        body::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* Hide Scrollbar for IE, Edge and Firefox */
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            transition: background-color 0.3s ease;
+            -ms-overflow-style: none;
+            /* IE and Edge */
+            scrollbar-width: none;
+            /* Firefox */
+            overflow-x: hidden;
+        }
+
+        .glass-nav {
+            -webkit-backdrop-filter: blur(12px);
+            backdrop-filter: blur(12px);
+        }
+
+        #profile-dropdown {
+            transform-origin: top right;
+            transition: all 0.2s ease-out;
+        }
+
+        #mobile-menu {
+            transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .browser-mockup {
+            box-shadow: 0 50px 100px -20px rgba(0, 0, 0, 0.15);
+            border: 1px solid rgba(226, 232, 240, 0.5);
+            position: relative;
+            z-index: 10;
+        }
+
+        .ray-container {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: -1;
+            pointer-events: none;
+            overflow: visible;
+        }
+
+        .ray-ring {
+            position: absolute;
+            border: 3px solid #b7bcbb;
+            border-radius: 50%;
+            opacity: 0;
+        }
+
+        @keyframes infinite-scroll {
+            from {
+                transform: translateX(0);
+            }
+
+            to {
+                transform: translateX(-50%);
+            }
+        }
+
+        .animate-scroll {
+            display: flex;
+            width: max-content;
+            animation: infinite-scroll 43s linear infinite;
+        }
+
+        /* Custom font improvements */
+        h1,
+        h2,
+        h3,
+        h4,
+        h5,
+        h6 {
+            font-family: 'Inter', system-ui, sans-serif;
+            font-weight: 800;
+        }
+
+        /* Better text rendering */
+        body {
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            text-rendering: optimizeLegibility;
+        }
+
+        @keyframes spin-slow {
+            from {
+                transform: rotate(0deg);
+            }
+
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @keyframes spin-reverse {
+            from {
+                transform: rotate(360deg);
+            }
+
+            to {
+                transform: rotate(0deg);
+            }
+        }
+
+        .animate-spin-slow {
+            animation: spin-slow 20s linear infinite;
+        }
+
+        .animate-spin-reverse {
+            animation: spin-reverse 25s linear infinite;
+        }
+
+        @keyframes float-orbital {
+
+            0%,
+            100% {
+                transform: translateY(0) scale(1);
+            }
+
+            50% {
+                transform: translateY(-20px) scale(1.05);
+            }
+        }
+
+        .animate-float {
+            animation: float-orbital 5s ease-in-out infinite;
+        }
+
+        .animate-float-delayed {
+            animation: float-orbital 6s ease-in-out infinite 1s;
+        }
+
+        .animate-float-slow {
+            animation: float-orbital 8s ease-in-out infinite;
+        }
+
+        @keyframes dash {
+            to {
+                stroke-dashoffset: -1000;
+            }
+        }
+
+        .animate-dash {
+            animation: dash 20s linear infinite;
+        }
+
+        @keyframes float-slow {
+
+            0%,
+            100% {
+                transform: translateY(0) rotate(0deg);
+            }
+
+            50% {
+                transform: translateY(-20px) rotate(2deg);
+            }
+        }
+
+        @keyframes float-delayed {
+
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(-15px);
+            }
+        }
+
+        .animate-float-slow {
+            animation: float-slow 6s ease-in-out infinite;
+        }
+
+        .animate-float-delayed {
+            animation: float-delayed 5s ease-in-out infinite 1s;
+        }
+
+        /* Smooth Scroll Behavior */
+        html {
+            scroll-behavior: smooth;
+        }
+
+        /* Sticky Stack logic */
+        .sticky {
+            position: sticky;
+        }
+
+        @keyframes spin-slow {
+            from {
+                transform: rotate(0deg);
+            }
+
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @keyframes spin-reverse {
+            from {
+                transform: rotate(360deg);
+            }
+
+            to {
+                transform: rotate(0deg);
+            }
+        }
+
+        .animate-spin-slow {
+            animation: spin-slow 25s linear infinite;
+        }
+
+        .animate-spin-reverse {
+            animation: spin-reverse 15s linear infinite;
+        }
+
+        /* Icons stay upright while the ring rotates */
+        .-rotate-icon {
+            animation: spin-reverse 25s linear infinite;
+        }
+
+        .-rotate-icon-reverse {
+            animation: spin-slow 15s linear infinite;
+        }
+
+        @keyframes float-slow {
+
+            0%,
+            100% {
+                transform: translateY(0) rotate(0deg);
+            }
+
+            50% {
+                transform: translateY(-20px) rotate(-1deg);
+            }
+        }
+
+        @keyframes float-delayed {
+
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(-30px);
+            }
+        }
+
+        .animate-float-slow {
+            animation: float-slow 6s ease-in-out infinite;
+        }
+
+        .animate-float-delayed {
+            animation: float-delayed 5s ease-in-out infinite 1s;
+        }
+
+        /* Puray page se default cursor hatane ke liye */
+        body {
+            cursor: none !important;
+        }
+
+        .cursor-follower {
+            width: 20px;
+            height: 20px;
+            background-color: white;
+            border-radius: 50%;
+            position: fixed;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            z-index: 99999;
+            /* Yeh property text ka color invert karegi */
+            mix-blend-mode: difference;
+            transition: transform 0.2s ease-out, width 0.3s ease, height 0.3s ease;
+        }
+
+        /* Jab text ya link par ho toh cursor bara ho jaye */
+        .cursor-hover {
+            width: 80px;
+            height: 80px;
+            transform: translate(-50%, -50%) scale(1.5);
+        }
+
+        /* Agar aap chahte hain ke cursor ke andar text ulta dikhe */
+        .invert-text {
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Physics Floating Animations */
+        @keyframes float-1 {
+
+            0%,
+            100% {
+                transform: translateY(0) rotate(0);
+            }
+
+            50% {
+                transform: translateY(-15px) rotate(5deg);
+            }
+        }
+
+        @keyframes float-2 {
+
+            0%,
+            100% {
+                transform: translateY(0) rotate(0);
+            }
+
+            50% {
+                transform: translateY(-10px) rotate(-3deg);
+            }
+        }
+
+        @keyframes float-3 {
+
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(-20px);
+            }
+        }
+
+        .float-1 {
+            animation: float-1 4s ease-in-out infinite;
+        }
+
+        .float-2 {
+            animation: float-2 5s ease-in-out infinite;
+        }
+
+        .float-3 {
+            animation: float-3 3.5s ease-in-out infinite;
+        }
+
+        /* Custom Gradient Text */
+        .tracking-tighter {
+            letter-spacing: -0.05em;
+        }
+    </style>
+</head>
+
+<body class="bg-[#f8fafc] dark:bg-slate-900 min-h-screen text-slate-900 dark:text-slate-100 font-body">
+    <div class="cursor-follower"></div>
+    <header class="fixed top-0 w-full z-50 px-4 md:px-6 py-4">
+        <nav
+            class="container mx-auto max-w-7xl bg-gradient-to-r from-[#bbd2c5]/80 via-[#536976]/90 to-[#292e49] glass-nav rounded-[24px] shadow-[0_20px_50px_rgba(41,46,73,0.3)] border border-white/20">
+            <div class="px-4 md:px-8 py-3 flex justify-between items-center">
+                <div class="flex items-center group cursor-pointer">
+                    <div
+                        class="w-9 h-9 md:w-10 md:h-10 bg-white/10 rounded-xl flex items-center justify-center border border-white/20 group-hover:rotate-12 transition-transform duration-300">
+                        <i class="ri-flashlight-fill text-white text-lg md:text-xl"></i>
+                    </div>
+                    <span
+                        class="ml-2 md:ml-3 text-white font-bold text-lg md:text-xl tracking-tight font-display">Vortex<span
+                            class="text-[#bbd2c5] font-light">Flow</span></span>
+                </div>
+
+                <ul
+                    class="hidden lg:flex items-center space-x-10 text-[13px] font-semibold uppercase tracking-widest text-white/80">
+                    <li><a href="#" class="hover:text-white transition-colors duration-300">Board</a></li>
+                    <li><a href="#" class="hover:text-white transition-colors duration-300">Workflow</a></li>
+                    <li><a href="#" class="hover:text-white transition-colors duration-300">Analytics</a></li>
+                </ul>
+
+                <div class="flex items-center space-x-3 md:space-x-4">
+                    <div class="hidden md:flex items-center space-x-6 mr-2">
+                        <a href="login.html"
+                            class="text-white text-sm font-semibold hover:text-vortex-light transition-colors">Login</a>
+                        <a href="login.html"
+                            class="bg-white text-vortex-dark px-6 py-2.5 rounded-full font-bold text-sm shadow-lg hover:scale-105 active:scale-95 transition-all">
+                            Create Task
+                        </a>
+                    </div>
+                    <button id="menu-toggle" class="lg:hidden text-white p-1 md:p-2 text-2xl">
+                        <i class="ri-menu-4-fill"></i>
+                    </button>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <div id="mobile-overlay" class="fixed inset-0 bg-slate-900/40 backdrop-blur-md z-[100] hidden"></div>
+    <div id="mobile-menu"
+        class="fixed top-4 right-4 bottom-4 w-[280px] bg-gradient-to-br from-[#bbd2c5] via-[#536976] to-[#292e49] z-[110] shadow-2xl rounded-[32px] md:rounded-[40px] transform translate-x-[120%] lg:hidden flex flex-col border border-white/20 overflow-hidden">
+        <div class="p-6 md:p-8 flex justify-between items-center border-b border-white/10">
+            <span class="text-white font-bold text-2xl font-display">Vortex</span>
+            <button id="close-menu"
+                class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-white border border-white/10">
+                <i class="ri-close-line text-2xl"></i>
+            </button>
+        </div>
+        <div class="p-6 md:p-8 flex flex-col space-y-2 flex-grow overflow-y-auto">
+            <a href="#"
+                class="flex items-center space-x-4 text-lg font-semibold text-white/90 hover:text-white hover:bg-white/10 p-3 rounded-2xl transition-all">
+                <i class="ri-dashboard-line"></i><span>Market</span>
+            </a>
+            <a href="#"
+                class="flex items-center space-x-4 text-lg font-semibold text-white/90 hover:text-white hover:bg-white/10 p-3 rounded-2xl transition-all">
+                <i class="ri-box-3-line"></i><span>Resources</span>
+            </a>
+            <a href="#"
+                class="flex items-center space-x-4 text-lg font-semibold text-white/90 hover:text-white hover:bg-white/10 p-3 rounded-2xl transition-all">
+                <i class="ri-vip-diamond-line"></i><span>Pricing</span>
+            </a>
+            <div class="pt-4 border-t border-white/10">
+                <a href="#"
+                    class="flex items-center space-x-4 text-lg font-semibold text-white/90 hover:text-white p-3">
+                    <i class="ri-user-line"></i><span>Login</span>
+                </a>
+            </div>
+        </div>
+        <div class="p-6 md:p-8">
+            <a href="#"
+                class="block w-full py-4 rounded-3xl text-center font-bold text-[#292e49] bg-white shadow-xl hover:scale-105 active:scale-95 transition-all">
+                Get Started
+            </a>
+        </div>
+    </div>
+
+    <main
+        class="min-h-screen w-full flex flex-col lg:flex-row items-center justify-center lg:justify-between px-6 md:px-12 lg:px-24 xl:px-32 2xl:px-40 pt-32 lg:pt-20 gap-12 lg:gap-16 2xl:gap-20">
+
+        <div
+            class="w-full lg:w-[45%] xl:w-[40%] 2xl:w-[35%] flex flex-col items-center lg:items-start text-center lg:text-left z-10">
+            <h1
+                class="text-[38px] md:text-[54px] lg:text-[64px] xl:text-[72px] 2xl:text-[80px] font-[800] tracking-tighter leading-[1.1] mb-6 font-display dark:text-white">
+                Visualize your <br><span class="text-vortex-mid dark:text-vortex-light">Agile Flow.</span>
+            </h1>
+
+            <div class="flex flex-wrap justify-center lg:justify-start gap-2 mb-8">
+                <span
+                    class="px-3 py-1 rounded-lg bg-blue-100 text-blue-600 text-[10px] md:text-[11px] font-bold uppercase tracking-wider">To
+                    Do</span>
+                <span
+                    class="px-3 py-1 rounded-lg bg-purple-100 text-purple-600 text-[10px] md:text-[11px] font-bold uppercase tracking-wider">In
+                    Progress</span>
+                <span
+                    class="px-3 py-1 rounded-lg bg-green-100 text-green-600 text-[10px] md:text-[11px] font-bold uppercase tracking-wider">Completed</span>
+            </div>
+            <a href="login.html">
+                <div class="w-full sm:w-auto">
+                <button
+                    class="w-full sm:w-auto bg-vortex-dark dark:bg-vortex-light text-white dark:text-vortex-dark px-10 py-4 rounded-2xl font-bold text-lg hover:shadow-[0_20px_40px_rgba(83,105,118,0.3)] hover:-translate-y-1 transition-all">
+                    START YOUR BOARD
+                </button>
+            </div>
+            </a>
+            
+        </div>
+
+        <div class="w-full lg:w-[55%] xl:w-[60%] 2xl:w-[65%] relative mt-8 lg:mt-0">
+            <div
+                class="absolute -top-10 lg:-top-20 -right-5 lg:-right-10 w-[250px] md:w-[400px] lg:w-[500px] xl:w-[600px] h-[250px] md:h-[400px] lg:h-[500px] xl:h-[600px] bg-vortex-light/20 rounded-full blur-[80px] lg:blur-[100px] -z-10 opacity-60">
+            </div>
+
+            <div
+                class="browser-mockup rounded-[24px] md:rounded-[32px] overflow-visible bg-white dark:bg-slate-800 animate-float">
+                <div class="ray-container">
+                    <div class="ray-ring w-[110%] h-[110%] animate-vortex-ray"></div>
+                    <div class="ray-ring w-[130%] h-[130%] animate-vortex-ray [animation-delay:1s]"></div>
+                </div>
+
+                <div
+                    class="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-700 p-3 md:p-4 flex items-center gap-2 relative z-20 rounded-t-[24px] md:rounded-t-[32px]">
+                    <div class="flex gap-1.5">
+                        <div class="w-2 h-2 md:w-2.5 md:h-2.5 rounded-full bg-red-400"></div>
+                        <div class="w-2 h-2 md:w-2.5 md:h-2.5 rounded-full bg-yellow-400"></div>
+                        <div class="w-2 h-2 md:w-2.5 md:h-2.5 rounded-full bg-green-400"></div>
+                    </div>
+                    <div
+                        class="ml-2 md:ml-4 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-full px-4 py-1 text-[9px] md:text-[10px] text-slate-400 flex-1 max-w-[180px] md:max-w-xs truncate">
+                        vortex-app.io/workspace/kanban
+                    </div>
+                </div>
+
+                <div class="bg-white relative z-20 rounded-b-[24px] md:rounded-b-[32px] overflow-hidden">
+                    <img src="https://images.ctfassets.net/w8fc6tgspyjz/5N2jlN4zZSpRKX0ToQODUw/716446b0b9bc90941c9d8063358beac3/Board_view_-_Simplified.png?fm=avif&q=80&w=1600"
+                        alt="Kanban Board View" class="w-full h-auto block">
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <section
+        class="slider-container relative w-full py-12 md:py-20 overflow-hidden bg-transparent opacity-40 grayscale dark:invert">
+
+        <div
+            class="absolute inset-y-0 left-0 w-16 md:w-32 bg-gradient-to-r from-[#f8fafc] dark:from-slate-900 to-transparent z-10">
+        </div>
+
+        <div
+            class="absolute inset-y-0 right-0 w-16 md:w-32 bg-gradient-to-l from-[#f8fafc] dark:from-slate-900 to-transparent z-10">
+        </div>
+
+        <div class="animate-scroll flex items-center gap-12 md:gap-32 2xl:gap-48 whitespace-nowrap">
+
+            <i class="ri-google-fill text-2xl md:text-3xl lg:text-4xl 2xl:text-6xl shrink-0"></i>
+            <i class="ri-netflix-fill text-2xl md:text-3xl lg:text-4xl 2xl:text-6xl shrink-0"></i>
+            <i class="ri-amazon-fill text-2xl md:text-3xl lg:text-4xl 2xl:text-6xl shrink-0"></i>
+            <i class="ri-spotify-fill text-2xl md:text-3xl lg:text-4xl 2xl:text-6xl shrink-0"></i>
+            <i class="ri-apple-fill text-2xl md:text-3xl lg:text-4xl 2xl:text-6xl shrink-0"></i>
+            <i class="ri-microsoft-fill text-2xl md:text-3xl lg:text-4xl 2xl:text-6xl shrink-0"></i>
+            <i class="ri-facebook-circle-fill text-2xl md:text-3xl lg:text-4xl 2xl:text-6xl shrink-0"></i>
+
+            <i class="ri-google-fill text-2xl md:text-3xl lg:text-4xl 2xl:text-6xl shrink-0"></i>
+            <i class="ri-netflix-fill text-2xl md:text-3xl lg:text-4xl 2xl:text-6xl shrink-0"></i>
+            <i class="ri-amazon-fill text-2xl md:text-3xl lg:text-4xl 2xl:text-6xl shrink-0"></i>
+            <i class="ri-spotify-fill text-2xl md:text-3xl lg:text-4xl 2xl:text-6xl shrink-0"></i>
+            <i class="ri-apple-fill text-2xl md:text-3xl lg:text-4xl 2xl:text-6xl shrink-0"></i>
+            <i class="ri-microsoft-fill text-2xl md:text-3xl lg:text-4xl 2xl:text-6xl shrink-0"></i>
+            <i class="ri-facebook-circle-fill text-2xl md:text-3xl lg:text-4xl 2xl:text-6xl shrink-0"></i>
+
+            <i class="ri-google-fill text-2xl md:text-3xl lg:text-4xl 2xl:text-6xl shrink-0"></i>
+            <i class="ri-netflix-fill text-2xl md:text-3xl lg:text-4xl 2xl:text-6xl shrink-0"></i>
+            <i class="ri-amazon-fill text-2xl md:text-3xl lg:text-4xl 2xl:text-6xl shrink-0"></i>
+            <i class="ri-spotify-fill text-2xl md:text-3xl lg:text-4xl 2xl:text-6xl shrink-0"></i>
+            <i class="ri-apple-fill text-2xl md:text-3xl lg:text-4xl 2xl:text-6xl shrink-0"></i>
+            <i class="ri-microsoft-fill text-2xl md:text-3xl lg:text-4xl 2xl:text-6xl shrink-0"></i>
+            <i class="ri-facebook-circle-fill text-2xl md:text-3xl lg:text-4xl 2xl:text-6xl shrink-0"></i>
+        </div>
+    </section>
+
+    <section
+        class="py-16 md:py-32 px-4 md:px-12 lg:px-24 max-w-[1920px] mx-auto relative overflow-hidden bg-slate-50 dark:bg-[#020617]">
+
+        <div
+            class="absolute top-1/2 left-1/2 lg:left-1/4 -translate-x-1/2 -translate-y-1/2 w-[300px] md:w-[600px] h-[300px] md:h-[600px] bg-vortex-mid/10 blur-[80px] md:blur-[150px] rounded-full -z-0">
+        </div>
+
+        <div class="flex flex-col lg:flex-row items-center gap-12 lg:gap-16 relative z-10">
+
+            <div class="w-full lg:w-1/2 space-y-6 md:space-y-10 text-center lg:text-left">
+                <h2 class="text-3xl sm:text-5xl md:text-6xl lg:text-5xl xl:text-7xl 2xl:text-8xl font-[900] dark:text-white leading-[1.1] tracking-tighter">
+                Scale Your <br class="hidden xl:block">
+                <span class="text-vortex-mid">Kanban</span> Velocity <br class="hidden xl:block">
+                With Experts.
+            </h2>
+                <p
+                    class="text-slate-500 dark:text-slate-400 text-base md:text-xl max-w-lg mx-auto lg:mx-0 leading-relaxed">
+                    Connect your Kanban workflow with over 20k+ verified engineers. One click to scale your team and
+                    accelerate your roadmap.
+                </p>
+
+                <div class="flex flex-col sm:flex-row justify-center lg:justify-start gap-4 pt-4">
+                    <a href="login.html">
+                    <button
+                        class="bg-slate-900 dark:bg-vortex-light text-white dark:text-vortex-dark px-8 md:px-10 py-4 md:py-5 rounded-full font-black text-base md:text-lg hover:scale-105 transition-all shadow-2xl">
+                        Start Project <i class="ri-arrow-right-line ml-2"></i>
+                    </button>
+                    </a>
+                    <button
+                        class="bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 dark:text-white px-8 md:px-10 py-4 md:py-5 rounded-full font-bold hover:bg-slate-50 dark:hover:bg-white/10 transition-all">
+                        Learn More
+                    </button>
+                </div>
+
+                <div
+                    class="inline-flex items-center gap-3 px-6 py-3 bg-white/50 dark:bg-white/5 backdrop-blur-xl rounded-full border border-white/20 shadow-lg">
+                    <div class="w-6 h-6 rounded-full bg-vortex-mid flex items-center justify-center">
+                        <i class="ri-user-star-fill text-white text-[10px]"></i>
+                    </div>
+                    <span class="text-xs font-bold dark:text-slate-300">Verified Expert Network</span>
+                </div>
+            </div>
+
+            <div
+                class="w-full lg:w-1/2 relative h-[450px] sm:h-[600px] md:h-[700px] flex items-center justify-center overflow-visible">
+
+                <div
+                    class="relative z-30 w-40 h-40 md:w-64 md:h-64 bg-white dark:bg-slate-900 rounded-full flex flex-col items-center justify-center shadow-[0_0_80px_rgba(187,210,197,0.3)] border border-vortex-light/20">
+                    <h3 class="text-4xl md:text-6xl font-black dark:text-white">20k+</h3>
+                    <p class="text-slate-500 font-bold uppercase tracking-widest text-[10px] md:text-xs mt-2">Engineers
+                    </p>
+                </div>
+
+                <div
+                    class="absolute inset-0 border border-slate-200 dark:border-white/10 rounded-full scale-[0.55] sm:scale-[0.6] md:scale-[0.5]">
+                </div>
+                <div
+                    class="absolute inset-0 border border-slate-200 dark:border-white/10 rounded-full scale-[0.75] sm:scale-[0.8] md:scale-[0.75] animate-spin-slow">
+                </div>
+                <div
+                    class="absolute inset-0 border border-slate-200 dark:border-white/10 rounded-full scale-[0.95] sm:scale-[1] animate-spin-reverse">
+                </div>
+
+                <div class="absolute top-[5%] md:top-[10%] left-1/4 z-40 animate-float">
+                    <img src="https://ui-avatars.com/api/?name=JS&background=random"
+                        class="w-10 h-10 md:w-14 md:h-14 rounded-full border-4 border-white dark:border-slate-800 shadow-xl">
+                </div>
+                <div class="absolute bottom-[20%] left-[5%] md:left-[10%] z-40 animate-float-delayed">
+                    <img src="https://ui-avatars.com/api/?name=AM&background=random"
+                        class="w-12 h-12 md:w-16 md:h-16 rounded-full border-4 border-vortex-light shadow-2xl">
+                </div>
+                <div class="absolute top-1/2 right-[0%] md:right-[5%] z-40 animate-float">
+                    <img src="https://ui-avatars.com/api/?name=RK&background=random"
+                        class="w-10 h-10 md:w-12 md:h-12 rounded-full border-4 border-white dark:border-slate-800 shadow-xl">
+                </div>
+
+                <div class="absolute top-[15%] right-[10%] md:right-[15%] z-50 animate-float-slow">
+                    <div
+                        class="bg-vortex-dark p-3 md:p-4 rounded-xl md:rounded-2xl border border-vortex-light/30 shadow-2xl w-28 md:w-40 rotate-12 scale-90 md:scale-100">
+                        <div class="flex items-center gap-2 mb-2">
+                            <i class="ri-code-s-slash-line text-vortex-light text-[10px] md:text-xs"></i>
+                            <span class="text-[7px] md:text-[8px] text-white/50 font-bold uppercase">Assigned</span>
+                        </div>
+                        <div class="h-1 w-full bg-vortex-light/20 rounded-full overflow-hidden">
+                            <div class="h-full bg-vortex-light w-[70%]"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="absolute bottom-[10%] right-1/4 z-50 animate-float">
+                    <div
+                        class="w-10 h-10 md:w-12 md:h-12 bg-white dark:bg-slate-800 rounded-xl shadow-lg flex items-center justify-center border border-white/10">
+                        <i class="ri-github-fill text-xl md:text-2xl dark:text-white"></i>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </section>
+    
+    <section class="py-24 px-6 md:px-12 lg:px-24 max-w-[1920px] mx-auto overflow-hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+
+            <div class="relative">
+                <span
+                    class="text-vortex-mid dark:text-vortex-light font-bold tracking-[0.2em] uppercase text-sm">Integrations</span>
+                <h2 class="text-4xl font-extrabold dark:text-white mt-4 mb-8 tracking-tight">Connect with your <br><span
+                        class="text-slate-400">favorite tools.</span></h2>
+
+                <div class="grid grid-cols-3 gap-4 relative">
+                    <div
+                        class="group p-6 rounded-[32px] bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 flex flex-col items-center hover:shadow-xl transition-all hover:-translate-y-2">
+                        <i class="ri-slack-fill text-4xl text-[#4A154B]"></i>
+                        <span class="text-[10px] font-bold mt-2 dark:text-slate-400">SLACK</span>
+                    </div>
+                    <div
+                        class="group p-6 rounded-[32px] bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 flex flex-col items-center hover:shadow-xl transition-all hover:-translate-y-2">
+                        <i class="ri-discord-fill text-4xl text-[#5865F2]"></i>
+                        <span class="text-[10px] font-bold mt-2 dark:text-slate-400">DISCORD</span>
+                    </div>
+                    <div
+                        class="group p-6 rounded-[32px] bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 flex flex-col items-center hover:shadow-xl transition-all hover:-translate-y-2">
+                        <i class="ri-github-fill text-4xl dark:text-white"></i>
+                        <span class="text-[10px] font-bold mt-2 dark:text-slate-400">GITHUB</span>
+                    </div>
+                    <div
+                        class="group p-6 rounded-[32px] bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 flex flex-col items-center hover:shadow-xl transition-all hover:-translate-y-2">
+                        <i class="ri-figma-line text-4xl dark:text-white"></i>
+                        <span class="text-[10px] font-bold mt-2 dark:text-slate-400">FIGMA</span>
+                    </div>
+                    <div
+                        class="group p-6 rounded-[32px] bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 flex flex-col items-center hover:shadow-xl transition-all hover:-translate-y-2">
+                        <i class="ri-notion-fill text-4xl dark:text-white"></i>
+                        <span class="text-[10px] font-bold mt-2 dark:text-slate-400">NOTION</span>
+                    </div>
+                    <div
+                        class="group p-6 rounded-[32px] bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 flex flex-col items-center hover:shadow-xl transition-all hover:-translate-y-2">
+                        <i class="ri-trello-fill text-4xl text-[#0079BF]"></i>
+                        <span class="text-[10px] font-bold mt-2 dark:text-slate-400">TRELLO</span>
+                    </div>
+
+                    <div class="absolute inset-0 bg-vortex-light/20 blur-[100px] -z-10 rounded-full"></div>
+                </div>
+            </div>
+
+            <div class="bg-vortex-dark rounded-[48px] p-10 md:p-14 relative overflow-hidden">
+                <i class="ri-double-quotes-r text-8xl absolute top-[-10px] right-5 text-white/5"></i>
+
+                <div class="relative z-10">
+                    <div class="flex items-center gap-1 text-yellow-400 mb-6">
+                        <i class="ri-star-fill"></i><i class="ri-star-fill"></i><i class="ri-star-fill"></i><i
+                            class="ri-star-fill"></i><i class="ri-star-fill"></i>
+                    </div>
+                    <p class="text-xl md:text-2xl text-white font-medium leading-relaxed italic">
+                        "Switching to Vortex was the best decision for our engineering team. The Kanban interface is
+                        incredibly fluid, and the dark mode is just beautiful on high-res displays."
+                    </p>
+
+                    <div class="mt-10 flex items-center gap-4">
+                        <img src="https://ui-avatars.com/api/?name=Alex+Rivera&background=bbd2c5&color=292e49&bold=true"
+                            class="w-14 h-14 rounded-2xl border-2 border-white/20">
+                        <div>
+                            <h4 class="text-white font-bold">Alex Rivera</h4>
+                            <p class="text-vortex-light text-sm">CTO at TechFlow Systems</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="py-32 px-6 md:px-12 lg:px-24 max-w-[1920px] mx-auto bg-[#F8FAFC] relative overflow-hidden">
+
+        <div class="absolute bg-[#f8fafc] inset-0 z-0 opacity-40" style="background-size: 30px 30px;"></div>
+
+        <div class="text-center mb-24 relative z-10">
+            <h2 class="text-4xl md:text-5xl font-[1000] text-slate-900 tracking-tighter uppercase">Kanban Project
+                Workflow</h2>
+            <p class="text-slate-500 mt-4 text-sm font-bold tracking-[0.2em] uppercase">Streamlining tasks from concept
+                to completion</p>
+        </div>
+
+        <div class="relative max-w-6xl mx-auto py-24">
+
+            <svg class="absolute top-1/2 left-0 w-full h-40 -translate-y-1/2 z-0 overflow-visible"
+                viewBox="0 0 1000 100" preserveAspectRatio="none">
+                <path d="M0,50 C150,150 350,-50 500,50 C650,150 850,-50 1000,50" fill="none" stroke="#E2E8F0"
+                    stroke-width="8" stroke-linecap="round" />
+                <path d="M0,50 C150,150 350,-50 500,50 C650,150 850,-50 1000,50" fill="none"
+                    stroke="url(#lightGradient)" stroke-width="8" stroke-linecap="round" stroke-dasharray="20, 1000"
+                    class="animate-dash" />
+
+                <defs>
+                    <linearGradient id="lightGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" style="stop-color:#3b82f6;" />
+                        <stop offset="50%" style="stop-color:#a855f7;" />
+                        <stop offset="100%" style="stop-color:#f97316;" />
+                    </linearGradient>
+                </defs>
+            </svg>
+
+            <div class="relative z-10 grid grid-cols-1 md:grid-cols-5 gap-6">
+
+                <div class="relative h-64 flex kflex-col items-center justify-start">
+                    <div
+                        class="w-full p-6 bg-white border border-slate-200 rounded-[32px] shadow-xl shadow-slate-200/50 hover:-translate-y-2 transition-transform duration-500">
+                        <div
+                            class="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center text-white text-xs font-black mb-4 shadow-lg shadow-blue-200">
+                            01</div>
+                        <h4 class="text-slate-900 font-black text-sm uppercase mb-2">Backlog</h4>
+                        <p class="text-[11px] text-slate-500 leading-relaxed">Idea capture and initial requirements
+                            gathering phase.</p>
+                    </div>
+                    <div
+                        class="absolute top-1/2 -translate-y-1/2 w-5 h-5 bg-blue-600 rounded-full border-4 border-white shadow-md">
+                    </div>
+                </div>
+
+                <div class="relative h-64 flex flex-col items-center justify-end">
+                    <div
+                        class="absolute top-1/2 -translate-y-1/2 w-5 h-5 bg-cyan-500 rounded-full border-4 border-white shadow-md">
+                    </div>
+                    <div
+                        class="w-full p-6 bg-white border border-slate-200 rounded-[32px] shadow-xl shadow-slate-200/50 hover:translate-y-2 transition-transform duration-500">
+                        <div
+                            class="w-10 h-10 bg-cyan-500 rounded-full flex items-center justify-center text-white text-xs font-black mb-4">
+                            02</div>
+                        <h4 class="text-slate-900 font-black text-sm uppercase mb-2">To Do</h4>
+                        <p class="text-[11px] text-slate-500 leading-relaxed">Prioritization and planning for the
+                            upcoming sprint.</p>
+                    </div>
+                </div>
+
+                <div class="relative h-64 flex flex-col items-center justify-start">
+                    <div
+                        class="w-full p-6 bg-white border border-slate-200 rounded-[32px] shadow-xl shadow-slate-200/50 hover:-translate-y-2 transition-transform duration-500">
+                        <div
+                            class="w-10 h-10 bg-purple-600 rounded-full flex items-center justify-center text-white text-xs font-black mb-4">
+                            03</div>
+                        <h4 class="text-slate-900 font-black text-sm uppercase mb-2">Progress</h4>
+                        <p class="text-[11px] text-slate-500 leading-relaxed">Active development and building stage with
+                            AI assistance.</p>
+                    </div>
+                    <div
+                        class="absolute top-1/2 -translate-y-1/2 w-5 h-5 bg-purple-600 rounded-full border-4 border-white shadow-md">
+                    </div>
+                </div>
+
+                <div class="relative h-64 flex flex-col items-center justify-end">
+                    <div
+                        class="absolute top-1/2 -translate-y-1/2 w-5 h-5 bg-pink-500 rounded-full border-4 border-white shadow-md">
+                    </div>
+                    <div
+                        class="w-full p-6 bg-white border border-slate-200 rounded-[32px] shadow-xl shadow-slate-200/50 hover:translate-y-2 transition-transform duration-500">
+                        <div
+                            class="w-10 h-10 bg-pink-500 rounded-full flex items-center justify-center text-white text-xs font-black mb-4">
+                            04</div>
+                        <h4 class="text-slate-900 font-black text-sm uppercase mb-2">Review</h4>
+                        <p class="text-[11px] text-slate-500 leading-relaxed">Quality assurance and stakeholder feedback
+                            loop.</p>
+                    </div>
+                </div>
+
+                <div class="relative h-64 flex flex-col items-center justify-start">
+                    <div
+                        class="w-full p-6 bg-white border border-slate-200 rounded-[32px] shadow-xl shadow-slate-200/50 hover:-translate-y-2 transition-transform duration-500">
+                        <div
+                            class="w-10 h-10 bg-orange-500 rounded-full flex items-center justify-center text-white text-xs font-black mb-4">
+                            05</div>
+                        <h4 class="text-slate-900 font-black text-sm uppercase mb-2">Done</h4>
+                        <p class="text-[11px] text-slate-500 leading-relaxed">Deployment to production and final
+                            delivery.</p>
+                    </div>
+                    <div
+                        class="absolute top-1/2 -translate-y-1/2 w-5 h-5 bg-orange-500 rounded-full border-4 border-white shadow-md">
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </section>
+    <section class="py-24 px-6 md:px-12 lg:px-24 max-w-[1920px] mx-auto bg-[#F8FAFC] relative overflow-hidden">
+
+        <div class="flex flex-col lg:flex-row items-center gap-16 lg:gap-24 relative z-10">
+
+            <div class="w-full lg:w-1/2 relative flex justify-center items-center">
+                <div class="absolute w-[300px] h-[300px] bg-vortex-mid/10 blur-[80px] rounded-full animate-pulse"></div>
+
+                <div class="relative animate-float-slow">
+                    <div
+                        class="bg-white p-4 rounded-[40px] shadow-[0_50px_100px_rgba(0,0,0,0.08)] border border-slate-100 relative z-10">
+                        <img src="https://images.unsplash.com/photo-1611224923853-80b023f02d71?auto=format&fit=crop&q=80&w=800"
+                            alt="Kanban Interface"
+                            class="rounded-[32px] w-full max-w-[500px] object-cover shadow-inner">
+                    </div>
+
+                    <div
+                        class="absolute -top-10 -right-10 w-32 h-32 bg-vortex-dark rounded-3xl shadow-2xl flex items-center justify-center p-4 animate-float rotate-12 z-20 hidden md:flex">
+                        <div class="text-center">
+                            <i class="ri-flashlight-line text-vortex-light text-3xl"></i>
+                            <p class="text-[8px] text-white font-bold uppercase mt-2">Fast Sync</p>
+                        </div>
+                    </div>
+
+                    <div
+                        class="absolute -bottom-6 -left-10 w-40 h-20 bg-white rounded-2xl shadow-xl flex items-center gap-3 px-4 animate-float-delayed -rotate-6 z-20 hidden md:flex">
+                        <div class="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center">
+                            <i class="ri-check-double-line text-emerald-600 text-xl"></i>
+                        </div>
+                        <div>
+                            <p class="text-[10px] font-black text-slate-900">Task Done</p>
+                            <p class="text-[8px] text-slate-400">2 seconds ago</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="w-full lg:w-1/2 space-y-8">
+                <div
+                    class="inline-flex items-center gap-2 px-4 py-2 bg-vortex-mid/10 rounded-full border border-vortex-mid/20">
+                    <span class="relative flex h-2 w-2">
+                        <span
+                            class="animate-ping absolute inline-flex h-full w-full rounded-full bg-vortex-mid opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-vortex-mid"></span>
+                    </span>
+                    <span class="text-[10px] font-bold text-vortex-mid uppercase tracking-widest">Experience the
+                        Flow</span>
+                </div>
+
+                <h2 class="text-5xl md:text-6xl font-[1000] text-slate-900 tracking-tighter leading-none">
+                    Focus on <span class="text-vortex-mid">Work,</span> <br> Not the Tool.
+                </h2>
+
+                <p class="text-slate-500 text-lg leading-relaxed max-w-lg">
+                    Vortex is designed to stay out of your way. With a clean interface and intuitive drag-and-drop
+                    mechanics, your team stays in the flow longer and ships faster.
+                </p>
+
+                <ul class="space-y-4">
+                    <li class="flex items-center gap-4 group">
+                        <div
+                            class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center group-hover:bg-vortex-mid transition-colors">
+                            <i class="ri-checkbox-circle-fill text-slate-400 group-hover:text-white"></i>
+                        </div>
+                        <span class="font-bold text-slate-700">Zero-latency drag & drop</span>
+                    </li>
+                    <li class="flex items-center gap-4 group">
+                        <div
+                            class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center group-hover:bg-vortex-mid transition-colors">
+                            <i class="ri-checkbox-circle-fill text-slate-400 group-hover:text-white"></i>
+                        </div>
+                        <span class="font-bold text-slate-700">Smart filtering system</span>
+                    </li>
+                </ul>
+
+                <div class="pt-6">
+                    <button
+                        class="px-8 py-4 bg-slate-900 text-white rounded-full font-bold hover:scale-105 transition-all shadow-xl">
+                        Explore Features
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </section>
+    <section class="bg-[#F8FAFC] py-20">
+        <div class="max-w-[1920px] mx-auto px-6 md:px-12 lg:px-24">
+
+            <div class="flex flex-col lg:flex-row gap-20">
+
+                <div class="lg:w-1/3 lg:sticky lg:top-32 h-fit">
+                    <span class="text-vortex-mid font-black tracking-widest text-xs uppercase">The Interface</span>
+                    <h2 class="text-5xl font-[1000] text-slate-900 mt-6 leading-none tracking-tighter">
+                        Layers of <br> <span class="text-slate-400">Efficiency.</span>
+                    </h2>
+                    <p class="text-slate-500 mt-6 text-lg">
+                        Scroll ke sath interface badalta hai, magar focus wahi rehta hai. Har layer aik naya feature
+                        unlock karti hai.
+                    </p>
+                </div>
+
+                <div class="lg:w-2/3 space-y-20">
+
+                    <div class="sticky top-20 group">
+                        <div
+                            class="relative overflow-hidden rounded-[40px] bg-white border border-slate-200 shadow-[0_40px_100px_rgba(0,0,0,0.1)] transition-transform duration-500 group-hover:scale-[0.98]">
+                            <div class="p-4 bg-slate-50 border-b border-slate-100 flex items-center gap-2">
+                                <div class="w-3 h-3 rounded-full bg-red-400"></div>
+                                <div class="w-3 h-3 rounded-full bg-yellow-400"></div>
+                                <div class="w-3 h-3 rounded-full bg-green-400"></div>
+                                <span class="text-[10px] font-bold text-slate-400 ml-4">vortex_dashboard_v1.png</span>
+                            </div>
+                            <img src="https://images.unsplash.com/photo-1531403009284-440f080d1e12?auto=format&fit=crop&q=80&w=1200"
+                                class="w-full h-[500px] object-cover" alt="Dashboard 1">
+
+                            <div
+                                class="absolute bottom-8 left-8 bg-black/80 backdrop-blur-md p-6 rounded-3xl text-white max-w-xs">
+                                <h4 class="font-bold">Dark Mode Efficiency</h4>
+                                <p class="text-xs text-white/60 mt-2">Zero eye strain, maximum productivity for
+                                    late-night sessions.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="sticky top-28 group">
+                        <div
+                            class="relative overflow-hidden rounded-[40px] bg-white border border-slate-200 shadow-[0_40px_100px_rgba(0,0,0,0.15)] transition-transform duration-500 group-hover:scale-[0.98]">
+                            <div class="p-4 bg-slate-50 border-b border-slate-100 flex items-center gap-2">
+                                <div class="w-3 h-3 rounded-full bg-red-400"></div>
+                                <div class="w-3 h-3 rounded-full bg-yellow-400"></div>
+                                <div class="w-3 h-3 rounded-full bg-green-400"></div>
+                                <span class="text-[10px] font-bold text-slate-400 ml-4">vortex_analytics.png</span>
+                            </div>
+                            <img src="https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&q=80&w=1200"
+                                class="w-full h-[500px] object-cover" alt="Dashboard 2">
+
+                            <div
+                                class="absolute bottom-8 left-8 bg-vortex-mid p-6 rounded-3xl text-vortex-dark max-w-xs shadow-2xl">
+                                <h4 class="font-black">Real-time Analytics</h4>
+                                <p class="text-xs font-medium mt-2">Track every move, every second. Data that drives
+                                    decisions.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="sticky top-36 group">
+                        <div
+                            class="relative overflow-hidden rounded-[40px] bg-vortex-dark border border-white/10 shadow-[0_40px_100px_rgba(0,0,0,0.3)] transition-transform duration-500 group-hover:scale-[0.98]">
+                            <div class="p-4 bg-white/5 border-b border-white/10 flex items-center gap-2">
+                                <div class="w-3 h-3 rounded-full bg-slate-700"></div>
+                                <span class="text-[10px] font-bold text-white/40 ml-4">collaboration_view.png</span>
+                            </div>
+                            <img src="https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&q=80&w=1200"
+                                class="w-full h-[500px] object-cover opacity-80" alt="Dashboard 3">
+
+                            <div class="absolute inset-0 flex items-center justify-center">
+                                <button
+                                    class="px-10 py-5 bg-white text-black font-black rounded-full shadow-2xl hover:scale-110 transition-transform">
+                                    VIEW LIVE DEMO
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section
+        class="py-20 md:py-40 bg-[#f8fafc] overflow-hidden relative">
+        <!-- Background decoration -->
+        <div class="absolute inset-0 bg-[#f8fafc] from-vortex-mid/5 via-transparent to-transparent">
+        </div>
+
+        <div class="max-w-7xl bg-[#f8fafc] mx-auto px-6 relative z-10">
+
+            <section class="py-40  dark:bg-[#020617] overflow-hidden relative">
+                <div
+                    class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1000px] h-[1000px] bg-vortex-mid/5 blur-[120px] rounded-full pointer-events-none">
+                </div>
+
+                <div class="max-w-7xl mx-auto px-6 flex flex-col items-center relative">
+
+                    <div class="text-center mb-24 z-10">
+                        <div
+                            class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-vortex-mid/10 border border-vortex-mid/20 mb-6">
+                            <span class="relative flex h-2 w-2">
+                                <span
+                                    class="animate-ping absolute inline-flex h-full w-full rounded-full bg-vortex-mid opacity-75"></span>
+                                <span class="relative inline-flex rounded-full h-2 w-2 bg-vortex-mid"></span>
+                            </span>
+                            <span
+                                class="text-[10px] font-bold tracking-widest uppercase dark:text-vortex-light">Centralized
+                                Hub</span>
+                        </div>
+                        <h2 class="text-6xl md:text-8xl font-[1000] dark:text-white tracking-tighter leading-none">
+                            THE <span
+                                class="text-transparent bg-clip-text bg-gradient-to-r from-vortex-mid to-vortex-light">GRAVITY</span>
+                            OF FLOW.
+                        </h2>
+                        <p class="text-slate-500 dark:text-slate-400 mt-6 text-lg max-w-xl mx-auto font-medium">
+                            Vortex pulls all your fragmented tools into one unified orbit, syncing your data at the
+                            speed of light.
+                        </p>
+                    </div>
+
+                    <div class="relative w-full max-w-[900px] aspect-square flex items-center justify-center">
+
+                        <div
+                            class="absolute w-[100%] h-[100%] border border-slate-200/50 dark:border-white/5 rounded-full animate-spin-slow">
+                            <div
+                                class="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-16 h-16 bg-white dark:bg-zinc-900 shadow-2xl border border-slate-100 dark:border-white/10 rounded-2xl flex items-center justify-center -rotate-icon hover:scale-125 transition-transform duration-500">
+                                <i class="ri-slack-fill text-3xl text-[#4A154B]"></i>
+                            </div>
+                            <div
+                                class="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 w-16 h-16 bg-white dark:bg-zinc-900 shadow-2xl border border-slate-100 dark:border-white/10 rounded-2xl flex items-center justify-center -rotate-icon hover:scale-125 transition-transform duration-500">
+                                <i class="ri-github-fill text-3xl dark:text-white"></i>
+                            </div>
+                        </div>
+
+                        <div
+                            class="absolute w-[75%] h-[75%] border border-dashed border-slate-300 dark:border-white/10 rounded-full animate-spin-reverse">
+                            <div
+                                class="absolute top-1/2 left-0 -translate-x-1/2 -translate-y-1/2 w-14 h-14 bg-white dark:bg-zinc-900 shadow-xl border border-slate-100 dark:border-white/10 rounded-2xl flex items-center justify-center -rotate-icon-reverse">
+                                <i class="ri-notion-fill text-2xl dark:text-white"></i>
+                            </div>
+                            <div
+                                class="absolute top-1/2 right-0 translate-x-1/2 -translate-y-1/2 w-14 h-14 bg-white dark:bg-zinc-900 shadow-xl border border-slate-100 dark:border-white/10 rounded-2xl flex items-center justify-center -rotate-icon-reverse">
+                                <i class="ri-discord-fill text-2xl text-[#5865F2]"></i>
+                            </div>
+                        </div>
+
+                        <div
+                            class="absolute w-[50%] h-[50%] border border-slate-200 dark:border-white/5 rounded-full animate-spin-fast">
+                            <div
+                                class="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-12 h-12 bg-white dark:bg-zinc-900 shadow-lg border border-slate-100 dark:border-white/10 rounded-xl flex items-center justify-center -rotate-icon-fast">
+                                <i class="ri-figma-line text-xl text-[#F24E1E]"></i>
+                            </div>
+                            <div
+                                class="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 w-12 h-12 bg-white dark:bg-zinc-900 shadow-lg border border-slate-100 dark:border-white/10 rounded-xl flex items-center justify-center -rotate-icon-fast">
+                                <i class="ri-trello-fill text-xl text-[#0079BF]"></i>
+                            </div>
+                        </div>
+
+                        <div class="relative z-30 group cursor-pointer">
+                            <div
+                                class="absolute inset-0 bg-vortex-mid/30 blur-[60px] rounded-full animate-pulse group-hover:bg-vortex-mid/50 transition-all">
+                            </div>
+                            <div
+                                class="absolute -inset-8 border border-vortex-mid/20 rounded-full animate-ping [animation-duration:3s]">
+                            </div>
+                            <div
+                                class="absolute -inset-16 border border-vortex-mid/10 rounded-full animate-ping [animation-duration:4s]">
+                            </div>
+
+                            <div
+                                class="w-36 h-36 md:w-56 md:h-56 bg-vortex-dark border-4 border-vortex-light/30 rounded-full flex flex-col items-center justify-center relative overflow-hidden shadow-[0_0_100px_rgba(83,105,118,0.4)] group-hover:scale-105 transition-transform duration-700">
+                                <div class="text-vortex-light text-7xl font-black relative z-10 drop-shadow-2xl">V</div>
+                                <span
+                                    class="text-[10px] text-vortex-light/60 font-black uppercase tracking-[0.3em] mt-2 relative z-10">System
+                                    Active</span>
+
+                                <div class="absolute inset-0 opacity-40">
+                                    <div
+                                        class="absolute inset-0 bg-[conic-gradient(from_0deg,transparent,rgba(187,210,197,0.4),transparent)] animate-spin-slow">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </section>
+
+            <style>
+                @keyframes spin-slow {
+                    from {
+                        transform: rotate(0deg);
+                    }
+
+                    to {
+                        transform: rotate(360deg);
+                    }
+                }
+
+                @keyframes spin-reverse {
+                    from {
+                        transform: rotate(360deg);
+                    }
+
+                    to {
+                        transform: rotate(0deg);
+                    }
+                }
+
+                @keyframes spin-fast {
+                    from {
+                        transform: rotate(0deg);
+                    }
+
+                    to {
+                        transform: rotate(360deg);
+                    }
+                }
+
+                .animate-spin-slow {
+                    animation: spin-slow 30s linear infinite;
+                }
+
+                .animate-spin-reverse {
+                    animation: spin-reverse 20s linear infinite;
+                }
+
+                .animate-spin-fast {
+                    animation: spin-fast 12s linear infinite;
+                }
+
+                /* Anti-rotation to keep icons straight */
+                .-rotate-icon {
+                    animation: spin-reverse 30s linear infinite;
+                }
+
+                .-rotate-icon-reverse {
+                    animation: spin-slow 20s linear infinite;
+                }
+
+                .-rotate-icon-fast {
+                    animation: spin-reverse 12s linear infinite;
+                }
+
+                .animate-ping {
+                    animation: ping 3s cubic-bezier(0, 0, 0.2, 1) infinite;
+                }
+            </style>
+
+            <!-- Stats section -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mb-16">
+                <div class="text-center">
+                    <div class="text-4xl md:text-5xl font-black text-vortex-mid mb-2">10K+</div>
+                    <div class="text-slate-500 dark:text-slate-400">Teams Powered</div>
+                </div>
+                <div class="text-center">
+                    <div class="text-4xl md:text-5xl font-black text-vortex-mid mb-2">50+</div>
+                    <div class="text-slate-500 dark:text-slate-400">Integrations</div>
+                </div>
+                <div class="text-center">
+                    <div class="text-4xl md:text-5xl font-black text-vortex-mid mb-2">99.9%</div>
+                    <div class="text-slate-500 dark:text-slate-400">Uptime</div>
+                </div>
+            </div>
+
+            <!-- CTA section -->
+            <div class="text-center">
+                <p class="text-slate-500 dark:text-slate-400 mb-6">Ready to streamline your workflow?</p>
+                <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                    <a href="login.html"><button
+                        class="px-8 py-4 bg-vortex-mid text-white font-bold rounded-full hover:bg-vortex-dark transition-all hover:scale-105 shadow-xl">
+                        Start Free Trial
+                    </button></a>
+                    
+                    <button
+                        class="px-8 py-4 bg-transparent border-2 border-vortex-mid text-vortex-mid dark:text-vortex-light font-bold rounded-full hover:bg-vortex-mid hover:text-white dark:hover:bg-vortex-mid transition-all hover:scale-105">
+                        Watch Demo
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Wave separator -->
+        <div class="absolute bottom-0 left-0 w-full overflow-hidden leading-[0]">
+            <svg class="relative block w-[calc(100%+1.3px)] h-[60px]" data-name="Layer 1"
+                xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 120" preserveAspectRatio="none">
+                <path
+                    d="M321.39,56.44c58-10.79,114.16-30.13,172-41.86,82.39-16.72,168.19-17.73,250.45-.39C823.78,31,906.67,72,985.66,92.83c70.05,18.48,146.53,26.09,214.34,3V0H0V27.35A600.21,600.21,0,0,0,321.39,56.44Z"
+                    fill="#F8FAFC" class="dark:fill-[#010409]"></path>
+            </svg>
+        </div>
+    </section>
+<script src="auth.js"></script>
+<script src="guard.js"></script>
+    <script>
+
+        const cursor = document.querySelector('.cursor-follower');
+
+        // Cursor Movement
+        window.addEventListener('mousemove', (e) => {
+            // Is se cursor center mein rehta hai
+            const x = e.clientX;
+            const y = e.clientY;
+
+            // Smooth movement using GSAP or simple requestAnimationFrame
+            // Yahan hum simple movement use kar rahe hain
+            cursor.style.transform = `translate3d(${x - cursor.offsetWidth / 2}px, ${y - cursor.offsetHeight / 2}px, 0)`;
+        });
+
+        // Text Hover Detection
+        const textElements = document.querySelectorAll('h1, h2, h3, p, a, button, span');
+
+        textElements.forEach(el => {
+            el.addEventListener('mouseenter', () => {
+                cursor.classList.add('cursor-hover');
+            });
+            el.addEventListener('mouseleave', () => {
+                cursor.classList.remove('cursor-hover');
+            });
+        });
+        function addComment() {
+            const name = document.getElementById('userName').value;
+            const comment = document.getElementById('userComment').value;
+            const feed = document.getElementById('commentFeed');
+            const form = document.getElementById('formContainer');
+            const success = document.getElementById('successCard');
+
+            if (name === '' || comment === '') {
+                alert("Bahi, khali form mat bhejo!");
+                return;
+            }
+
+            const initials = name.substring(0, 2).toUpperCase();
+
+            const newComment = `
+            <div class="comment-card p-8 bg-vortex-mid/10 border border-vortex-mid/20 rounded-[32px] flex gap-6 items-start animate-fade-in">
+                <div class="w-14 h-14 rounded-full bg-vortex-mid flex-shrink-0 flex items-center justify-center font-black text-vortex-dark text-xl shadow-lg">${initials}</div>
+                <div>
+                    <h5 class="font-black text-slate-900 dark:text-white">${name} <span class="ml-2 px-2 py-0.5 bg-vortex-mid/20 text-vortex-mid text-[8px] rounded-full uppercase">You</span></h5>
+                    <p class="text-slate-600 dark:text-slate-300 mt-2">${comment}</p>
+                </div>
+            </div>
+        `;
+
+            // Add the comment
+            feed.insertAdjacentHTML('afterbegin', newComment);
+
+            // --- THE MAGIC: Hiding the form ---
+            form.classList.add('hidden'); // Form ko gayab karo
+            success.classList.remove('hidden'); // Success card dikhao
+            setTimeout(() => {
+                success.classList.add('opacity-100'); // Smoothly fade in
+            }, 50);
+
+            // Scroll to feed
+            feed.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    </script>
+
+    <style>
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+
+        @keyframes fade-in {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-fade-in {
+            animation: fade-in 0.5s ease out;
+        }
+    </style>
+    <script>
+        const profileBtn = document.getElementById('profile-btn');
+        const profileDropdown = document.getElementById('profile-dropdown');
+        const darkModeBtn = document.getElementById('dark-mode-btn');
+        const menuToggle = document.getElementById('menu-toggle');
+        const mobileMenu = document.getElementById('mobile-menu');
+        const closeMenu = document.getElementById('close-menu');
+        const overlay = document.getElementById('mobile-overlay');
+
+        darkModeBtn.addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+            const isDark = document.documentElement.classList.contains('dark');
+            document.getElementById('mode-text').innerText = isDark ? "Light Mode" : "Dark Mode";
+            document.getElementById('mode-icon-ri').className = isDark ? "ri-sun-line text-lg text-yellow-400" : "ri-moon-line text-lg text-gray-400";
+        });
+
+        const toggleMenu = () => {
+            mobileMenu.classList.toggle('translate-x-[120%]');
+            mobileMenu.classList.toggle('translate-x-0');
+            overlay.classList.toggle('hidden');
+            document.body.classList.toggle('overflow-hidden');
+        };
+
+        menuToggle.addEventListener('click', toggleMenu);
+        closeMenu.addEventListener('click', toggleMenu);
+        overlay.addEventListener('click', toggleMenu);
+
+        profileBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            profileDropdown.classList.toggle('hidden');
+        });
+
+        window.onclick = (e) => {
+            if (!profileDropdown.contains(e.target) && e.target !== profileBtn) {
+                profileDropdown.classList.add('hidden');
+            }
+        };
+    </script>
+</body>
+
+</html>

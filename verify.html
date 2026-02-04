@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kanban</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-neutral-100 min-h-screen flex items-center justify-center relative">
+
+    <!-- BACKGROUND -->
+    <div class="absolute inset-0 bg-cover bg-center -z-10"
+         style="background-image: linear-gradient(120deg, rgba(0,0,0,.11), rgba(0,0,0,.7)),
+         url('https://cdn.wallpapersafari.com/14/50/1wZGBE.jpg');">
+    </div>
+
+    <!-- VERIFICATION CARD -->
+    <div class="w-[500px] rounded-3xl p-6
+                bg-white/95 backdrop-blur-xl
+                border border-white/40
+                shadow-[0_20px_40px_rgba(0,0,0,0.2)]">
+
+        <!-- UPPER TEXT -->
+        <h2 class="text-3xl font-semibold text-gray-900 mb-1 text-center">
+            Verifying Account
+        </h2>
+        <p class="text-gray-500 mb-4 text-sm md:text-base text-center">
+            Enter the 5-digit code sent to <span id="user-email" class="font-semibold">your email</span>.
+        </p>
+
+        <!-- DEMO CODE BOX -->
+        <div class="bg-yellow-50 border border-yellow-200 rounded-xl p-4 mb-6 text-center">
+            <p class="text-yellow-800 text-sm">
+                <strong>Demo Mode:</strong> Your code is 
+                <span id="demo-code" class="font-mono font-bold text-lg tracking-widest">-----</span>
+            </p>
+        </div>
+
+        <!-- Error Message -->
+        <div id="error-message" class="hidden mb-4 p-3 rounded-lg bg-red-100 text-red-700 text-sm text-center"></div>
+
+        <form id="verify-form" class="space-y-6">
+
+            <!-- VERIFICATION CODE -->
+            <div>
+                <label class="text-sm font-medium text-gray-700 mb-2 block text-center">
+                    Verification Code
+                </label>
+                <div class="flex justify-center gap-3">
+                    <input type="text" id="code1" maxlength="1" inputmode="numeric"
+                        class="w-14 h-14 text-center text-xl rounded-2xl border-2 border-gray-300 focus:border-black focus:ring-2 focus:ring-black/20 outline-none shadow-md code-input" />
+                    <input type="text" id="code2" maxlength="1" inputmode="numeric"
+                        class="w-14 h-14 text-center text-xl rounded-2xl border-2 border-gray-300 focus:border-black focus:ring-2 focus:ring-black/20 outline-none shadow-md code-input" />
+                    <input type="text" id="code3" maxlength="1" inputmode="numeric"
+                        class="w-14 h-14 text-center text-xl rounded-2xl border-2 border-gray-300 focus:border-black focus:ring-2 focus:ring-black/20 outline-none shadow-md code-input" />
+                    <input type="text" id="code4" maxlength="1" inputmode="numeric"
+                        class="w-14 h-14 text-center text-xl rounded-2xl border-2 border-gray-300 focus:border-black focus:ring-2 focus:ring-black/20 outline-none shadow-md code-input" />
+                    <input type="text" id="code5" maxlength="1" inputmode="numeric"
+                        class="w-14 h-14 text-center text-xl rounded-2xl border-2 border-gray-300 focus:border-black focus:ring-2 focus:ring-black/20 outline-none shadow-md code-input" />
+                </div>
+            </div>
+
+            <!-- VERIFY BUTTON -->
+            <button type="submit" class="w-full py-3 rounded-full
+                 bg-black text-white
+                 font-medium tracking-wide
+                 hover:bg-neutral-800 transition">
+                Verify
+            </button>
+
+            <!-- RESEND CODE -->
+            <p class="text-center text-sm md:text-base text-gray-600 mt-2">
+                Didn't receive the code?
+                <button type="button" onclick="handleResend()" class="font-semibold text-black hover:underline bg-transparent border-none cursor-pointer">
+                    Resend
+                </button>
+            </p>
+
+            <!-- BACK TO LOGIN -->
+            <p class="text-center text-sm text-gray-500 mt-2">
+                <a href="login.html" onclick="logout(); return true;" class="hover:text-black transition">
+                    Use different email
+                </a>
+            </p>
+
+        </form>
+    </div>
+
+    <script src="auth.js"></script>
+    <script src="guard.js"></script>
+    <script>
+        // Auto focus and backspace handling
+        const inputs = document.querySelectorAll('.code-input');
+        
+        inputs.forEach((input, index) => {
+            // Auto-focus next
+            input.addEventListener('input', function(e) {
+                if (e.target.value.length === 1 && index < inputs.length - 1) {
+                    inputs[index + 1].focus();
+                }
+                
+                // Clear error on type
+                document.getElementById('error-message').classList.add('hidden');
+            });
+            
+            // Handle backspace
+            input.addEventListener('keydown', function(e) {
+                if (e.key === 'Backspace' && !e.target.value && index > 0) {
+                    inputs[index - 1].focus();
+                }
+            });
+            
+            // Only allow numbers
+            input.addEventListener('keypress', function(e) {
+                if (!/[0-9]/.test(e.key)) {
+                    e.preventDefault();
+                }
+            });
+        });
+        
+        // Load user data and demo code
+        document.addEventListener('DOMContentLoaded', function() {
+            const user = getCurrentUser();
+            if (user) {
+                document.getElementById('user-email').textContent = user.email;
+            }
+            
+            const demoCode = sessionStorage.getItem('verificationCode');
+            if (demoCode) {
+                document.getElementById('demo-code').textContent = demoCode;
+            }
+        });
+        
+        // Form submission
+        document.getElementById('verify-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const code = Array.from(inputs).map(input => input.value).join('');
+            const errorDiv = document.getElementById('error-message');
+            
+            if (code.length !== 5) {
+                errorDiv.textContent = "Please enter all 5 digits";
+                errorDiv.classList.remove('hidden');
+                return;
+            }
+            
+            const result = verifyEmail(code);
+            
+            if (result.success) {
+                sessionStorage.removeItem('verificationCode');
+                showToast('Email verified successfully!', 'success');
+                setTimeout(() => {
+                    window.location.href = 'dashboard.html';
+                }, 500);
+            } else {
+                errorDiv.textContent = result.error;
+                errorDiv.classList.remove('hidden');
+            }
+        });
+        
+        function handleResend() {
+            const result = resendCode();
+            if (result.success) {
+                sessionStorage.setItem('verificationCode', result.verificationCode);
+                document.getElementById('demo-code').textContent = result.verificationCode;
+                showToast('New code sent!', 'success');
+            } else {
+                showToast(result.error, 'error');
+            }
+        }
+    </script>
+</body>

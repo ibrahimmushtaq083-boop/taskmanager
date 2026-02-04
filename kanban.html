@@ -1,0 +1,2209 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zenith Workspace | Kanban Board</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/remixicon/4.6.0/remixicon.css"
+        integrity="sha512-kJlvECunwXftkPwyvHbclArO8wszgBGisiLeuDFwNM8ws+wKIw0sv1os3ClWZOcrEB2eRXULYUsm8OVRGJKwGA=="
+        crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            background: linear-gradient(135deg, #e0e7ff 0%, #d1d5db 100%);
+        }
+
+        .sidebar-transition {
+            transition: width 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.4s ease;
+        }
+
+        /* --- TREE LINES - FIXED STYLING --- */
+        .tree-line {
+            position: absolute;
+            left: 20px;
+            top: 8px;
+            bottom: 10px;
+            width: 1.5px;
+            background: #d1d1d6;
+            border-radius: 2px;
+        }
+
+        .tree-item {
+            position: relative;
+            padding-left: 38px;
+            margin-bottom: 2px;
+        }
+
+        .tree-item::before {
+            content: '';
+            position: absolute;
+            left: 20px;
+            top: 50%;
+            width: 14px;
+            height: 1.5px;
+            background: #d1d1d6;
+        }
+
+        #sidebarTree::-webkit-scrollbar,
+        #sidebar .flex-grow::-webkit-scrollbar {
+            display: none;
+        }
+
+        #sidebarTree {
+            max-height: 350px;
+            overflow-y: auto;
+            padding-bottom: 10px;
+            padding-top: 8px;
+        }
+
+        .arrow-rotate {
+            transform: rotate(-90deg);
+            transition: transform 0.2s ease;
+        }
+
+        .folder-open .arrow-rotate {
+            transform: rotate(0deg);
+        }
+
+        /* 4-Column Kanban Layout - Responsive */
+        .kanban-container {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1.5rem;
+            height: 100%;
+        }
+
+        @media (max-width: 1400px) {
+            .kanban-container {
+                grid-template-columns: repeat(2, 1fr);
+                overflow-y: auto;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .kanban-container {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+        }
+
+        .kanban-column {
+            background: rgba(255, 255, 255, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            border-radius: 32px;
+            backdrop-filter: blur(12px);
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            height: 100%;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.02), 0 2px 4px -1px rgba(0, 0, 0, 0.02);
+        }
+
+        @media (max-width: 1400px) {
+            .kanban-column {
+                min-height: 400px;
+            }
+        }
+
+        .kanban-column:hover {
+            background: rgba(255, 255, 255, 0.5);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05), 0 10px 10px -5px rgba(0, 0, 0, 0.01);
+        }
+
+        .kanban-column.drag-over {
+            background: rgba(255, 255, 255, 0.8);
+            border: 2px dashed rgba(99, 102, 241, 0.4);
+            transform: scale(1.02);
+            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+        }
+
+        .col-todo {
+            border-top: 4px solid #94a3b8;
+            background: linear-gradient(180deg, rgba(248, 250, 252, 0.8) 0%, rgba(255, 255, 255, 0.4) 100%);
+        }
+
+        .col-progress {
+            border-top: 4px solid #f59e0b;
+            background: linear-gradient(180deg, rgba(255, 251, 235, 0.8) 0%, rgba(255, 255, 255, 0.4) 100%);
+        }
+
+        .col-review {
+            border-top: 4px solid #8b5cf6;
+            background: linear-gradient(180deg, rgba(245, 243, 255, 0.8) 0%, rgba(255, 255, 255, 0.4) 100%);
+        }
+
+        .col-completed {
+            border-top: 4px solid #10b981;
+            background: linear-gradient(180deg, rgba(236, 253, 245, 0.8) 0%, rgba(255, 255, 255, 0.4) 100%);
+        }
+
+        .task-card {
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            border-radius: 20px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            flex-shrink: 0;
+            overflow: hidden;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.02), 0 1px 2px 0 rgba(0, 0, 0, 0.02);
+            position: relative;
+        }
+
+        .task-card:hover {
+            transform: translateY(-4px) scale(1.02);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            border-color: rgba(99, 102, 241, 0.2);
+        }
+
+        .task-card.dragging {
+            opacity: 0.7;
+            transform: rotate(3deg) scale(0.98);
+            cursor: grabbing;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        }
+
+        .priority-badge {
+            font-size: 0.65rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            padding: 0.35rem 0.75rem;
+            border-radius: 9999px;
+            border: 1.5px solid;
+            backdrop-filter: blur(4px);
+        }
+
+        .priority-high {
+            background: rgba(254, 226, 226, 0.8);
+            color: #dc2626;
+            border-color: rgba(220, 38, 38, 0.2);
+        }
+
+        .priority-medium {
+            background: rgba(254, 243, 199, 0.8);
+            color: #d97706;
+            border-color: rgba(217, 119, 6, 0.2);
+        }
+
+        .priority-low {
+            background: rgba(219, 234, 254, 0.8);
+            color: #2563eb;
+            border-color: rgba(37, 99, 235, 0.2);
+        }
+
+        .column-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+            background: rgba(255, 255, 255, 0.5);
+        }
+
+        @media (max-width: 768px) {
+            .column-header {
+                padding: 1rem;
+            }
+        }
+
+        .column-title {
+            font-weight: 700;
+            font-size: 0.95rem;
+            letter-spacing: -0.025em;
+        }
+
+        @media (max-width: 768px) {
+            .column-title {
+                font-size: 0.85rem;
+            }
+        }
+
+        .task-count {
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            color: #6b7280;
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+        }
+
+        .custom-scroll {
+            overflow-y: auto;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+            padding: 1rem;
+        }
+
+        .custom-scroll::-webkit-scrollbar {
+            display: none;
+        }
+
+        .modal-bg {
+            background: rgba(15, 23, 42, 0.4);
+            backdrop-filter: blur(16px);
+        }
+
+        .empty-state {
+            border: 2px dashed rgba(0, 0, 0, 0.08);
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 16px;
+            height: 140px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #9ca3af;
+            font-size: 0.875rem;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .empty-state:hover {
+            border-color: rgba(99, 102, 241, 0.3);
+            background: rgba(255, 255, 255, 0.5);
+            color: #6b7280;
+        }
+
+        @keyframes confetti-fall {
+            0% {
+                transform: translateY(-100px) rotate(0deg);
+                opacity: 1;
+            }
+
+            100% {
+                transform: translateY(100vh) rotate(720deg);
+                opacity: 0;
+            }
+        }
+
+        .confetti {
+            position: fixed;
+            width: 12px;
+            height: 12px;
+            pointer-events: none;
+            z-index: 9999;
+            animation: confetti-fall 3s linear forwards;
+            border-radius: 50%;
+        }
+
+        /* Active nav item indicator */
+        .icon-box.active {
+            color: white;
+        }
+
+        /* Notification styles - IMPROVED */
+        .notification-badge {
+            position: absolute;
+            top: -2px;
+            right: -2px;
+            width: 20px;
+            height: 20px;
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 700;
+            border: 2px solid white;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .notification-panel {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 380px;
+            max-width: calc(100vw - 40px);
+            background: white;
+            border-radius: 24px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            z-index: 9999;
+            overflow: hidden;
+            transform: translateX(420px);
+            transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+            border: 1px solid rgba(0, 0, 0, 0.05);
+        }
+
+        @media (max-width: 480px) {
+            .notification-panel {
+                width: calc(100vw - 20px);
+                right: 10px;
+                left: 10px;
+            }
+        }
+
+        .notification-panel.show {
+            transform: translateX(0);
+        }
+
+        .notification-header {
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            border-bottom: 1px solid #e2e8f0;
+            padding: 20px 24px;
+        }
+
+        .notification-item {
+            padding: 16px 24px;
+            border-bottom: 1px solid #f1f5f9;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .notification-item:hover {
+            background: #f8fafc;
+        }
+
+        .notification-item.unread {
+            background: #eff6ff;
+            border-left: 3px solid #3b82f6;
+        }
+
+        .notification-item.unread:hover {
+            background: #dbeafe;
+        }
+
+        /* Due date badge styling */
+        .due-date-badge {
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 0.35rem 0.75rem;
+            border-radius: 9999px;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.375rem;
+            border: 1.5px solid;
+        }
+
+        .due-date-upcoming {
+            background: rgba(99, 102, 241, 0.1);
+            color: #6366f1;
+            border-color: rgba(99, 102, 241, 0.2);
+        }
+
+        .due-date-soon {
+            background: rgba(245, 158, 11, 0.1);
+            color: #d97706;
+            border-color: rgba(245, 158, 11, 0.2);
+        }
+
+        .due-date-overdue {
+            background: rgba(239, 68, 68, 0.1);
+            color: #dc2626;
+            border-color: rgba(239, 68, 68, 0.2);
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.7;
+            }
+        }
+
+        /* Responsive Layout Fixes */
+        @media (max-width: 1024px) {
+            body {
+                flex-direction: column;
+                overflow-y: auto;
+                height: auto;
+                min-height: 100vh;
+            }
+
+            #commandBar {
+                width: 100%;
+                height: 72px;
+                flex-direction: row;
+                order: 2;
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                z-index: 1000;
+                border-radius: 24px 24px 0 0;
+                padding: 0 1rem;
+            }
+
+            #commandBar .mt-auto {
+                margin-top: 0;
+                flex-direction: row;
+            }
+
+            .icon-box {
+                width: 60px !important;
+                height: 72px !important;
+            }
+
+            #navPill {
+                display: none;
+            }
+
+            #sidebar {
+                width: 100%;
+                height: auto;
+                max-height: 300px;
+                order: 1;
+            }
+
+            main {
+                order: 0;
+                margin-bottom: 80px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            #sidebar {
+                display: none;
+            }
+
+            main {
+                padding: 1rem;
+            }
+
+            .px-10 {
+                padding-left: 1rem;
+                padding-right: 1rem;
+            }
+
+            .pt-10 {
+                padding-top: 1rem;
+            }
+        }
+
+        /* Mobile Add Button */
+        .mobile-add-btn {
+            display: none;
+            position: fixed;
+            bottom: 90px;
+            right: 20px;
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: #09090b;
+            color: white;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            z-index: 999;
+            align-items: center;
+            justify-content: center;
+        }
+
+        @media (max-width: 768px) {
+            .mobile-add-btn {
+                display: flex;
+            }
+
+            .desktop-add-btn {
+                display: none;
+            }
+        }
+
+        /* ============================================
+           ASANA-STYLE SLIDE PANEL
+           ============================================ */
+
+        .slide-panel-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.1);
+            z-index: 3000;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+
+        .slide-panel-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .slide-panel {
+            position: fixed;
+            top: 0;
+            right: 0;
+            width: 600px;
+            max-width: 100%;
+            height: 100vh;
+            background: white;
+            z-index: 3001;
+            transform: translateX(100%);
+            transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+            display: flex;
+            flex-direction: column;
+            box-shadow: -10px 0 50px rgba(0, 0, 0, 0.1);
+        }
+
+        .slide-panel.active {
+            transform: translateX(0);
+        }
+
+        .slide-panel-header {
+            padding: 24px 32px;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: linear-gradient(135deg, #fafafa 0%, #f4f4f5 100%);
+            flex-shrink: 0;
+        }
+
+        .slide-panel-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 32px;
+        }
+
+        .slide-panel-footer {
+            padding: 24px 32px;
+            border-top: 1px solid #e5e7eb;
+            background: #fafafa;
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+
+        .form-group {
+            margin-bottom: 24px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: #374151;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.025em;
+        }
+
+        /* Bold text in title input */
+        .form-input-bold {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 700;
+            color: #111827;
+            transition: all 0.2s ease;
+            background: white;
+        }
+
+        .form-input-bold:hover {
+            border-color: #9ca3af;
+        }
+
+        .form-input-bold:focus {
+            outline: none;
+            border-color: #6366f1;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+        }
+
+        .form-input-bold::placeholder {
+            font-weight: 400;
+            color: #9ca3af;
+        }
+
+        .form-textarea {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            transition: all 0.2s ease;
+            background: white;
+            resize: vertical;
+            min-height: 120px;
+        }
+
+        .form-textarea:hover {
+            border-color: #9ca3af;
+        }
+
+        .form-textarea:focus {
+            outline: none;
+            border-color: #6366f1;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 640px) {
+            .slide-panel {
+                width: 100%;
+            }
+
+            .slide-panel-header,
+            .slide-panel-body,
+            .slide-panel-footer {
+                padding-left: 20px;
+                padding-right: 20px;
+            }
+
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .priority-options {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .priority-option {
+            flex: 1;
+            min-width: 100px;
+        }
+
+        .priority-option input[type="radio"] {
+            display: none;
+        }
+
+        .priority-label {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 12px 16px;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-weight: 500;
+            font-size: 0.875rem;
+        }
+
+        .priority-option input[type="radio"]:checked+.priority-label.priority-low {
+            border-color: #2563eb;
+            background: rgba(37, 99, 235, 0.05);
+            color: #2563eb;
+        }
+
+        .priority-option input[type="radio"]:checked+.priority-label.priority-medium {
+            border-color: #d97706;
+            background: rgba(217, 119, 6, 0.05);
+            color: #d97706;
+        }
+
+        .priority-option input[type="radio"]:checked+.priority-label.priority-high {
+            border-color: #dc2626;
+            background: rgba(220, 38, 38, 0.05);
+            color: #dc2626;
+        }
+
+        /* INLINE STATUS OPTIONS */
+        .status-options-inline {
+            display: flex;
+            flex-direction: row;
+            gap: 8px;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+
+        .status-options-inline::-webkit-scrollbar {
+            display: none;
+        }
+
+        .status-option-inline {
+            flex: 1;
+            min-width: auto;
+        }
+
+        .status-option-inline input[type="radio"] {
+            display: none;
+        }
+
+        .status-label-inline {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 8px 12px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-weight: 500;
+            font-size: 0.8rem;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .status-option-inline input[type="radio"]:checked+.status-label-inline {
+            border-color: #09090b;
+            background: #09090b;
+            color: white;
+        }
+
+        /* Date input styling */
+        input[type="date"].form-input {
+            font-family: inherit;
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            transition: all 0.2s ease;
+            background: white;
+        }
+
+        input[type="date"].form-input:hover {
+            border-color: #9ca3af;
+        }
+
+        input[type="date"].form-input:focus {
+            outline: none;
+            border-color: #6366f1;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+        }
+
+        /* Task title H3 styling */
+        .task-title-h3 {
+            font-size: 1.125rem;
+            font-weight: 700;
+            line-height: 1.4;
+            margin-bottom: 0.5rem;
+            color: #111827;
+        }
+
+        /* ============================================
+           CUSTOM DELETE CONFIRMATION MODAL
+           ============================================ */
+
+        .delete-modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(8px);
+            z-index: 4000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .delete-modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .delete-modal {
+            background: white;
+            border-radius: 24px;
+            width: 100%;
+            max-width: 420px;
+            padding: 32px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            transform: scale(0.9) translateY(20px);
+            transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+            text-align: center;
+        }
+
+        .delete-modal-overlay.active .delete-modal {
+            transform: scale(1) translateY(0);
+        }
+
+        .delete-icon-wrapper {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 24px;
+            animation: shake 0.5s ease-in-out;
+        }
+
+        @keyframes shake {
+
+            0%,
+            100% {
+                transform: rotate(0deg);
+            }
+
+            25% {
+                transform: rotate(-10deg);
+            }
+
+            75% {
+                transform: rotate(10deg);
+            }
+        }
+
+        .delete-modal-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #111827;
+            margin-bottom: 8px;
+        }
+
+        .delete-modal-message {
+            font-size: 1rem;
+            color: #6b7280;
+            margin-bottom: 24px;
+            line-height: 1.5;
+        }
+
+        .delete-modal-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+        }
+
+        .btn-cancel {
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            color: #6b7280;
+            background: #f3f4f6;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-cancel:hover {
+            background: #e5e7eb;
+            color: #374151;
+        }
+
+        .btn-delete {
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            color: white;
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-delete:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px -5px rgba(239, 68, 68, 0.4);
+        }
+
+        .btn-delete:active {
+            transform: translateY(0);
+        }
+    </style>
+</head>
+
+<body class="h-screen flex p-4 gap-4 overflow-hidden text-[#18181b]">
+
+    <!-- Mobile Add Button -->
+    <button onclick="openSlidePanel()" class="mobile-add-btn">
+        <i data-lucide="plus" size="24"></i>
+    </button>
+
+    <!-- Notification Panel -->
+    <div id="notificationPanel" class="notification-panel">
+        <div class="notification-header flex justify-between items-center">
+            <div>
+                <h3 class="font-bold text-gray-900 text-lg">Notifications</h3>
+                <p class="text-sm text-gray-500 mt-1" id="notificationSubtitle">Stay updated with your tasks</p>
+            </div>
+            <button onclick="clearAllNotifications()"
+                class="text-sm font-medium text-blue-600 hover:text-blue-700 hover:bg-blue-50 px-3 py-1.5 rounded-lg transition-colors">
+                Clear All
+            </button>
+        </div>
+        <div id="notificationList" class="max-h-96 overflow-y-auto">
+            <!-- Notifications will be rendered here -->
+        </div>
+    </div>
+
+    <!-- CUSTOM DELETE CONFIRMATION MODAL -->
+    <div id="deleteModalOverlay" class="delete-modal-overlay" onclick="closeDeleteModal(event)">
+        <div class="delete-modal" onclick="event.stopPropagation()">
+            <div class="delete-icon-wrapper">
+                <i data-lucide="trash-2" size="40" class="text-red-600"></i>
+            </div>
+            <h3 class="delete-modal-title">Delete Task?</h3>
+            <p class="delete-modal-message">Are you sure you want to delete "<span id="deleteTaskName">this
+                    task</span>"? This action cannot be undone.</p>
+            <div class="delete-modal-buttons">
+                <button onclick="closeDeleteModal()" class="btn-cancel">Cancel</button>
+                <button onclick="confirmDelete()" class="btn-delete">
+                    <i data-lucide="trash-2" size="18"></i>
+                    Delete Task
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ASANA-STYLE SLIDE PANEL OVERLAY -->
+    <div id="slidePanelOverlay" class="slide-panel-overlay" onclick="closeSlidePanel()"></div>
+
+    <!-- ASANA-STYLE SLIDE PANEL -->
+    <div id="slidePanel" class="slide-panel">
+        <div class="slide-panel-header">
+            <div>
+                <h2 id="slidePanelTitle" class="text-xl font-bold text-gray-900">Create New Task</h2>
+                <p class="text-sm text-gray-500 mt-1">Add a new task to your board</p>
+            </div>
+            <button onclick="closeSlidePanel()" class="p-2 hover:bg-gray-200 rounded-lg transition-colors">
+                <i data-lucide="x" size="24" class="text-gray-600"></i>
+            </button>
+        </div>
+
+        <div class="slide-panel-body">
+            <div class="form-group">
+                <label class="form-label">Task Title</label>
+                <input type="text" id="slideTaskTitle" class="form-input-bold" placeholder="What needs to be done?">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Description</label>
+                <textarea id="slideTaskDesc" class="form-textarea"
+                    placeholder="Add more details about this task..."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Status</label>
+                <div class="status-options-inline">
+                    <label class="status-option-inline">
+                        <input type="radio" name="slideTaskStatus" value="todo" checked>
+                        <span class="status-label-inline">
+                            <i data-lucide="circle" size="14"></i>
+                            To Do
+                        </span>
+                    </label>
+                    <label class="status-option-inline">
+                        <input type="radio" name="slideTaskStatus" value="progress">
+                        <span class="status-label-inline">
+                            <i data-lucide="play-circle" size="14"></i>
+                            In Progress
+                        </span>
+                    </label>
+                    <label class="status-option-inline">
+                        <input type="radio" name="slideTaskStatus" value="review">
+                        <span class="status-label-inline">
+                            <i data-lucide="eye" size="14"></i>
+                            Review
+                        </span>
+                    </label>
+                    <label class="status-option-inline">
+                        <input type="radio" name="slideTaskStatus" value="completed">
+                        <span class="status-label-inline">
+                            <i data-lucide="check-circle-2" size="14"></i>
+                            Done
+                        </span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Priority</label>
+                <div class="priority-options">
+                    <label class="priority-option">
+                        <input type="radio" name="slideTaskPriority" value="low" checked>
+                        <span class="priority-label priority-low">
+                            <i data-lucide="arrow-down" size="16"></i>
+                            Low
+                        </span>
+                    </label>
+                    <label class="priority-option">
+                        <input type="radio" name="slideTaskPriority" value="medium">
+                        <span class="priority-label priority-medium">
+                            <i data-lucide="minus" size="16"></i>
+                            Medium
+                        </span>
+                    </label>
+                    <label class="priority-option">
+                        <input type="radio" name="slideTaskPriority" value="high">
+                        <span class="priority-label priority-high">
+                            <i data-lucide="arrow-up" size="16"></i>
+                            High
+                        </span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Assigned To</label>
+                    <input type="text" id="slideAssignedTo" class="form-input-bold" placeholder="Enter name"
+                        style="font-weight: 400;">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Due Date</label>
+                    <input type="date" id="slideDueDate" class="form-input">
+                </div>
+            </div>
+        </div>
+
+        <div class="slide-panel-footer">
+            <button onclick="closeSlidePanel()"
+                class="px-6 py-3 text-sm font-semibold text-gray-600 hover:bg-gray-200 rounded-xl transition-colors">
+                Cancel
+            </button>
+            <button onclick="saveSlidePanelTask()"
+                class="px-6 py-3 text-sm font-semibold bg-[#09090b] text-white rounded-xl hover:bg-gray-800 transition-colors flex items-center gap-2">
+                <i data-lucide="plus" size="18"></i>
+                Create Task
+            </button>
+        </div>
+    </div>
+
+    <!-- Command Bar -->
+    <nav id="commandBar"
+        class="w-[72px] bg-[#09090b] rounded-[24px] flex flex-col items-center py-6 relative z-[1000] transition-all duration-300 hover:w-[76px]">
+        <div id="navPill"
+            class="absolute left-0 w-1 h-5 bg-white rounded-r-md transition-all duration-[400ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] opacity-0 top-0">
+        </div>
+
+        <div class="icon-box w-full h-[60px] flex justify-center items-center cursor-pointer text-[#52525b] hover:text-[#a1a1aa] transition-colors relative"
+            data-idx="0" onclick="handleNavigation(this, true)">
+            <i data-lucide="menu"></i>
+        </div>
+        <a href="dashboard.html"
+            class="icon-box w-full h-[60px] flex justify-center items-center cursor-pointer text-[#52525b] hover:text-[#a1a1aa] transition-colors relative"
+            data-idx="1">
+            <i data-lucide="layout-grid"></i>
+        </a>
+
+        <div class="icon-box w-full h-[60px] flex justify-center items-center cursor-pointer text-white relative active"
+            data-idx="2" onclick="handleNavigation(this, false)">
+            <i data-lucide="list-todo"></i>
+        </div>
+
+        <div class="icon-box w-full h-[60px] flex justify-center items-center cursor-pointer text-[#52525b] hover:text-[#a1a1aa] transition-colors relative"
+            data-idx="3" onclick="handleNavigation(this, false)">
+            <i data-lucide="pie-chart"></i>
+        </div>
+
+        <div class="mt-auto flex flex-col items-center w-full">
+            <div class="icon-box w-full h-[60px] flex justify-center items-center cursor-pointer text-[#52525b] hover:text-[#a1a1aa] transition-colors relative"
+                data-idx="4" onclick="handleNavigation(this, false)">
+                <i data-lucide="user-cog"></i>
+            </div>
+            <div class="w-full h-[60px] flex justify-center items-center cursor-pointer text-red-500/70 hover:text-red-500 transition-colors"
+                onclick="handleLogout()">
+                <i data-lucide="log-out" size="20"></i>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Sidebar -->
+    <aside id="sidebar"
+        class="sidebar-transition w-[320px] bg-white/30 rounded-[32px] border border-white/50 flex flex-col overflow-hidden shadow-sm flex-shrink-0">
+        <div class="min-w-[280px] p-6 h-full flex flex-col">
+            <div class="flex items-center gap-3 mb-6">
+
+                <div class="relative group flex-1">
+                    <button id="profile-btn"
+                        class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-white/50 transition w-full">
+                        <div id="profile-avatar"
+                            class="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-purple-500 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
+                        </div>
+                        <div class="text-left overflow-hidden">
+                            <p id="profile-name" class="text-sm font-semibold text-gray-900 truncate">User</p>
+                            <p id="profile-email" class="text-xs text-gray-500 truncate">email@example.com</p>
+                        </div>
+                    </button>
+
+                    <div id="dropdown-menu"
+                        class="hidden absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
+                        <a href="#profile"
+                            class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 border-b border-gray-100">
+                            View Profile
+                        </a>
+                        <a href="#settings"
+                            class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 border-b border-gray-100">
+                            Settings
+                        </a>
+                        <button onclick="handleLogout()"
+                            class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50">
+                            Logout
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div
+                class="bg-black/5 rounded-2xl px-4 py-3 flex items-center gap-3 mb-6 focus-within:bg-white transition-all border border-transparent focus-within:border-black/10">
+                <i data-lucide="search" size="16" class="text-[#a1a1aa] flex-shrink-0"></i>
+                <input type="text" id="sidebarSearch" oninput="filterSidebar()" placeholder="Search directory..."
+                    class="bg-transparent border-none outline-none text-sm w-full min-w-0">
+            </div>
+
+            <div class="flex-grow flex flex-col overflow-hidden min-h-0">
+                <p class="text-[11px] font-bold text-[#71717a] uppercase tracking-wider mb-3 ml-2">Filesystem</p>
+
+                <div id="folderContainer" class="folder-open flex flex-col overflow-hidden">
+                    <div onclick="toggleFolder()"
+                        class="flex items-center justify-between px-3 py-2.5 rounded-xl bg-white/50 border border-black/5 text-sm font-medium mb-2 cursor-pointer hover:bg-white transition-colors shrink-0">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <i data-lucide="chevron-down" size="14"
+                                class="arrow-rotate text-[#71717a] flex-shrink-0"></i>
+                            <i data-lucide="folder" size="16" class="text-blue-500 flex-shrink-0"></i>
+                            <span id="folderName" class="truncate">Recent Tasks</span>
+                        </div>
+                        <span id="sidebarCount"
+                            class="text-[10px] bg-black/5 px-2 py-0.5 rounded-full flex-shrink-0 ml-2">0</span>
+                    </div>
+
+                    <div id="treeWrapper" class="relative ml-2 overflow-hidden transition-all duration-300 flex-grow"
+                        style="max-height: 500px; opacity: 1;">
+                        <div class="tree-line"></div>
+                        <div id="sidebarTree" class="space-y-1">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-4 p-4 rounded-[16px] bg-white/40 border border-black/5 shadow-sm shrink-0">
+                <p class="text-xs font-semibold text-[#18181b]">Sync Status</p>
+                <div class="w-full h-1 bg-[#d1d1d6] rounded-full my-2 overflow-hidden">
+                    <div class="w-full h-full bg-black"></div>
+                </div>
+                <p class="text-[10px] text-[#71717a]">Updated Just Now</p>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main
+        class="flex-grow bg-white/30 rounded-[32px] border border-white/50 flex flex-col overflow-hidden relative min-w-0">
+        <!-- Header -->
+        <div
+            class="px-6 lg:px-10 pt-6 lg:pt-10 pb-4 lg:pb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-gradient-to-b from-white/20 to-transparent">
+            <div>
+                <h1 class="text-2xl lg:text-3xl font-bold text-black tracking-tight">Studio Board</h1>
+                <p class="text-sm text-[#71717a] mt-1" id="taskCount">0 tasks found</p>
+            </div>
+            <div class="flex items-center gap-3 w-full sm:w-auto">
+                <div class="relative">
+                    <button onclick="toggleNotifications()"
+                        class="bg-white/80 hover:bg-white text-gray-700 p-3 rounded-2xl font-semibold shadow-lg hover:-translate-y-1 transition-all flex items-center gap-2">
+                        <i data-lucide="bell" size="18"></i>
+                    </button>
+                    <span id="notificationCount" class="notification-badge hidden">0</span>
+                </div>
+                <button onclick="openSlidePanel()"
+                    class="desktop-add-btn bg-[#09090b] text-white px-6 py-3 rounded-2xl font-semibold shadow-lg hover:-translate-y-1 transition-all flex items-center gap-2 whitespace-nowrap">
+                    <i data-lucide="plus-circle" size="18"></i> Add Task
+                </button>
+            </div>
+        </div>
+
+        <!-- Kanban Columns -->
+        <div class="flex-grow overflow-y-auto px-4 lg:px-10 pb-4 lg:pb-10 min-h-0">
+            <div class="kanban-container h-full min-h-0">
+
+                <!-- Todo -->
+                <div class="kanban-column col-todo flex flex-col" data-status="todo" ondragover="handleDragOver(event)"
+                    ondrop="handleDrop(event)" ondragleave="handleDragLeave(event)">
+                    <div class="column-header flex items-center justify-between shrink-0">
+                        <div class="flex items-center gap-2 lg:gap-3 min-w-0">
+                            <div
+                                class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0">
+                                <i data-lucide="circle" size="18" class="text-slate-500"></i>
+                            </div>
+                            <h3 class="column-title text-slate-700 truncate">To Do</h3>
+                            <span id="count-todo" class="task-count flex-shrink-0">0</span>
+                        </div>
+                        <button onclick="quickAdd('todo')"
+                            class="text-gray-400 hover:text-slate-600 hover:bg-slate-100 p-2 rounded-lg transition-all flex-shrink-0">
+                            <i data-lucide="plus" size="18"></i>
+                        </button>
+                    </div>
+                    <div id="column-todo" class="flex-1 overflow-y-auto custom-scroll space-y-3 lg:space-y-4 min-h-0">
+                    </div>
+                </div>
+
+                <!-- In Progress -->
+                <div class="kanban-column col-progress flex flex-col" data-status="progress"
+                    ondragover="handleDragOver(event)" ondrop="handleDrop(event)" ondragleave="handleDragLeave(event)">
+                    <div class="column-header flex items-center justify-between shrink-0">
+                        <div class="flex items-center gap-2 lg:gap-3 min-w-0">
+                            <div
+                                class="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
+                                <i data-lucide="play-circle" size="18" class="text-amber-600"></i>
+                            </div>
+                            <h3 class="column-title text-amber-700 truncate">On Progress</h3>
+                            <span id="count-progress" class="task-count flex-shrink-0">0</span>
+                        </div>
+                        <button onclick="quickAdd('progress')"
+                            class="text-gray-400 hover:text-amber-600 hover:bg-amber-50 p-2 rounded-lg transition-all flex-shrink-0">
+                            <i data-lucide="plus" size="18"></i>
+                        </button>
+                    </div>
+                    <div id="column-progress"
+                        class="flex-1 overflow-y-auto custom-scroll space-y-3 lg:space-y-4 min-h-0"></div>
+                </div>
+
+                <!-- Review -->
+                <div class="kanban-column col-review flex flex-col" data-status="review"
+                    ondragover="handleDragOver(event)" ondrop="handleDrop(event)" ondragleave="handleDragLeave(event)">
+                    <div class="column-header flex items-center justify-between shrink-0">
+                        <div class="flex items-center gap-2 lg:gap-3 min-w-0">
+                            <div
+                                class="w-8 h-8 rounded-full bg-violet-100 flex items-center justify-center flex-shrink-0">
+                                <i data-lucide="eye" size="18" class="text-violet-600"></i>
+                            </div>
+                            <h3 class="column-title text-violet-700 truncate">Review</h3>
+                            <span id="count-review" class="task-count flex-shrink-0">0</span>
+                        </div>
+                        <button onclick="quickAdd('review')"
+                            class="text-gray-400 hover:text-violet-600 hover:bg-violet-50 p-2 rounded-lg transition-all flex-shrink-0">
+                            <i data-lucide="plus" size="18"></i>
+                        </button>
+                    </div>
+                    <div id="column-review" class="flex-1 overflow-y-auto custom-scroll space-y-3 lg:space-y-4 min-h-0">
+                    </div>
+                </div>
+
+                <!-- Completed -->
+                <div class="kanban-column col-completed flex flex-col" data-status="completed"
+                    ondragover="handleDragOver(event)" ondrop="handleDrop(event)" ondragleave="handleDragLeave(event)">
+                    <div class="column-header flex items-center justify-between shrink-0">
+                        <div class="flex items-center gap-2 lg:gap-3 min-w-0">
+                            <div
+                                class="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                                <i data-lucide="check-circle-2" size="18" class="text-emerald-600"></i>
+                            </div>
+                            <h3 class="column-title text-emerald-700 truncate">Completed</h3>
+                            <span id="count-completed" class="task-count flex-shrink-0">0</span>
+                        </div>
+                        <button
+                            class="text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 p-2 rounded-lg transition-all flex-shrink-0">
+                            <i data-lucide="check-circle" size="18"></i>
+                        </button>
+                    </div>
+                    <div id="column-completed"
+                        class="flex-1 overflow-y-auto custom-scroll space-y-3 lg:space-y-4 min-h-0"></div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- View Task Modal -->
+    <div id="viewTaskModal" class="hidden fixed inset-0 z-[2000] modal-bg flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-2xl rounded-[32px] shadow-2xl relative max-h-[90vh] overflow-y-auto"
+            id="viewModalContent">
+            <button onclick="closeViewModal()"
+                class="absolute top-4 right-4 lg:top-6 lg:right-6 z-10 bg-white/80 p-2 rounded-full text-gray-400 hover:text-gray-600 hover:bg-white transition-all shadow-sm">
+                <i data-lucide="x" size="20"></i>
+            </button>
+
+            <div class="p-6 lg:p-8">
+                <div class="flex flex-wrap items-center gap-3 mb-4">
+                    <span id="viewTaskPriority" class="priority-badge">Priority</span>
+                    <span class="text-gray-400 hidden sm:inline">•</span>
+                    <p id="viewTaskDate" class="text-sm text-gray-500 flex items-center gap-2 font-medium">
+                        <i data-lucide="calendar" size="14"></i>
+                        <span>Date</span>
+                    </p>
+                </div>
+
+                <!-- DUE DATE DISPLAY -->
+                <div id="dueDateContainer" class="mb-6 p-4 bg-gray-50 rounded-2xl border border-gray-200 hidden">
+                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="calendar-clock" size="20" class="text-gray-600"></i>
+                            <span class="text-sm font-semibold text-gray-600 uppercase tracking-wider">Due Date</span>
+                        </div>
+                        <div id="viewTaskDueDate" class="text-lg font-bold text-gray-900">--</div>
+                    </div>
+                    <div class="mt-2 text-xs text-gray-500" id="dueDateLabel">Task deadline</div>
+                </div>
+
+                <h2 id="viewTaskTitle" class="text-2xl lg:text-3xl font-bold mb-4 text-gray-900 break-words">Task Title
+                </h2>
+
+                <div class="bg-gray-50 rounded-2xl p-4 lg:p-6 mb-8 border border-gray-100">
+                    <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Description</h3>
+                    <p id="viewTaskDesc" class="text-gray-700 leading-relaxed break-words">Task description goes here...
+                    </p>
+                </div>
+
+                <div
+                    class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-6 border-t border-gray-100">
+                    <div class="flex items-center gap-3">
+                        <div class="flex -space-x-2">
+                            <div
+                                class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 border-2 border-white flex items-center justify-center text-xs text-white font-bold shadow-md">
+                                <span id="assignedToInitial">JD</span>
+                            </div>
+                        </div>
+                        <span class="text-sm text-gray-500 font-medium ml-2">Assigned to <span id="viewAssignedTo">John
+                                Doe</span></span>
+                    </div>
+
+                    <div class="flex gap-3 w-full sm:w-auto">
+                        <button onclick="editCurrentTask()"
+                            class="flex-1 sm:flex-none px-6 py-3 text-sm font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-xl transition-colors flex items-center justify-center gap-2">
+                            <i data-lucide="edit-2" size="16"></i>
+                            <span class="hidden sm:inline">Edit</span>
+                        </button>
+                        <button onclick="deleteTaskPrompt()"
+                            class="flex-1 sm:flex-none px-6 py-3 text-sm font-bold text-red-600 bg-red-50 hover:bg-red-100 rounded-xl transition-colors flex items-center justify-center gap-2">
+                            <i data-lucide="trash-2" size="16"></i>
+                            <span class="hidden sm:inline">Delete</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="auth.js"></script>
+    <script src="guard.js"></script>
+    <script>
+        // Load user data on page load
+        document.addEventListener('DOMContentLoaded', function () {
+            const user = getCurrentUser();
+
+            if (!user) {
+                window.location.href = 'login.html';
+                return;
+            }
+
+            const firstLetter = user.name.charAt(0).toUpperCase();
+
+            document.getElementById('profile-name').textContent = user.name;
+            document.getElementById('profile-email').textContent = user.email;
+            document.getElementById('profile-avatar').textContent = firstLetter;
+
+            setupProfileDropdown();
+        });
+
+        function setupProfileDropdown() {
+            const profileBtn = document.getElementById('profile-btn');
+            const dropdownMenu = document.getElementById('dropdown-menu');
+
+            profileBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                dropdownMenu.classList.toggle('hidden');
+            });
+
+            document.addEventListener('click', function (event) {
+                if (!profileBtn.contains(event.target) && !dropdownMenu.contains(event.target)) {
+                    dropdownMenu.classList.add('hidden');
+                }
+            });
+        }
+
+        function handleLogout() {
+            if (typeof logout === 'function') {
+                logout();
+            } else {
+                localStorage.removeItem('currentUser');
+                localStorage.removeItem('token');
+            }
+            window.location.href = 'login.html';
+        }
+
+        // --- STATE MANAGEMENT ---
+        let tasks = JSON.parse(localStorage.getItem('zenith_kanban_tasks')) || [];
+        let notifications = JSON.parse(localStorage.getItem('zenith_notifications')) || [];
+
+        let currentFolderId = null;
+        let currentFolderName = "Recent Tasks";
+
+        let draggedTaskId = null;
+        let draggedElement = null;
+
+        let currentViewTaskId = null;
+        let currentEditId = null;
+        let isFolderOpen = true;
+        let taskToDelete = null;
+
+        function checkDashboardAssignment() {
+            const pendingAssignment = localStorage.getItem('pending_kanban_assignment');
+            if (pendingAssignment) {
+                try {
+                    const taskData = JSON.parse(pendingAssignment);
+                    const newTask = {
+                        id: Date.now(),
+                        title: taskData.title,
+                        desc: taskData.desc || 'No description',
+                        status: 'todo',
+                        priority: 'medium',
+                        date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+                        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                        timestamp: Date.now(),
+                        assignedTo: '',
+                        dueDate: '',
+                        source: 'dashboard',
+                        sourceId: taskData.id
+                    };
+
+                    tasks.push(newTask);
+                    save();
+
+                    localStorage.removeItem('pending_kanban_assignment');
+                    showNotification(`Task "${taskData.title}" assigned from Dashboard`, 'success');
+                } catch (e) {
+                    console.error('Error processing assignment:', e);
+                }
+            }
+        }
+
+        function showNotification(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `fixed top-4 right-4 px-6 py-3 rounded-xl shadow-lg text-white font-medium z-[9999] transform translate-x-full transition-transform duration-300 ${type === 'success' ? 'bg-green-500' : type === 'error' ? 'bg-red-500' : 'bg-blue-500'}`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+
+            setTimeout(() => toast.classList.remove('translate-x-full'), 100);
+            setTimeout(() => {
+                toast.classList.add('translate-x-full');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function goToDashboard() {
+            window.location.href = 'dashboard.html';
+        }
+
+        function handleNavigation(element, isToggle) {
+            document.querySelectorAll('.icon-box').forEach(box => {
+                box.classList.remove('text-white', 'active');
+                box.classList.add('text-[#52525b]');
+            });
+            element.classList.add('text-white', 'active');
+            const pill = document.getElementById('navPill');
+            if (pill) {
+                pill.style.opacity = '1';
+                pill.style.transform = `translateY(${element.offsetTop + 20}px)`;
+            }
+            if (isToggle) {
+                const sidebar = document.getElementById('sidebar');
+                sidebar.classList.toggle('w-0');
+                sidebar.classList.toggle('opacity-0');
+            }
+        }
+
+        function toggleFolder() {
+            const container = document.getElementById('folderContainer');
+            const wrapper = document.getElementById('treeWrapper');
+            const arrow = container.querySelector('.arrow-rotate');
+
+            isFolderOpen = !isFolderOpen;
+
+            if (isFolderOpen) {
+                container.classList.add('folder-open');
+                wrapper.style.maxHeight = '500px';
+                wrapper.style.opacity = '1';
+                arrow.style.transform = 'rotate(0deg)';
+            } else {
+                container.classList.remove('folder-open');
+                wrapper.style.maxHeight = '0px';
+                wrapper.style.opacity = '0';
+                arrow.style.transform = 'rotate(-90deg)';
+            }
+        }
+
+        // --- SLIDE PANEL FUNCTIONS ---
+
+        function openSlidePanel(taskId = null) {
+            const overlay = document.getElementById('slidePanelOverlay');
+            const panel = document.getElementById('slidePanel');
+            const title = document.getElementById('slidePanelTitle');
+            const footerBtn = document.querySelector('#slidePanel .slide-panel-footer button:last-child');
+
+            if (taskId) {
+                currentEditId = taskId;
+                const task = tasks.find(t => t.id === taskId);
+                if (task) {
+                    title.textContent = 'Edit Task';
+                    document.getElementById('slideTaskTitle').value = task.title;
+                    document.getElementById('slideTaskDesc').value = task.desc;
+                    document.querySelector(`input[name="slideTaskStatus"][value="${task.status}"]`).checked = true;
+                    document.querySelector(`input[name="slideTaskPriority"][value="${task.priority}"]`).checked = true;
+                    document.getElementById('slideAssignedTo').value = task.assignedTo || '';
+                    document.getElementById('slideDueDate').value = task.dueDate || '';
+
+                    // Change button to "Save Changes" for edit mode
+                    footerBtn.innerHTML = '<i class="ri-edit-line"></i> Edit';
+                }
+            } else {
+                currentEditId = null;
+                title.textContent = 'Create New Task';
+                document.getElementById('slideTaskTitle').value = '';
+                document.getElementById('slideTaskDesc').value = '';
+                document.querySelector('input[name="slideTaskStatus"][value="todo"]').checked = true;
+                document.querySelector('input[name="slideTaskPriority"][value="low"]').checked = true;
+                document.getElementById('slideAssignedTo').value = '';
+                document.getElementById('slideDueDate').value = '';
+
+                // Change button to "Create Task" for create mode
+                footerBtn.innerHTML = '<i data-lucide="plus" size="18"></i> Create Task';
+            }
+
+            overlay.classList.add('active');
+            panel.classList.add('active');
+            lucide.createIcons();
+        }
+
+        function closeSlidePanel() {
+            const overlay = document.getElementById('slidePanelOverlay');
+            const panel = document.getElementById('slidePanel');
+
+            overlay.classList.remove('active');
+            panel.classList.remove('active');
+            currentEditId = null;
+        }
+
+        function saveSlidePanelTask() {
+            const title = document.getElementById('slideTaskTitle').value.trim();
+            const desc = document.getElementById('slideTaskDesc').value.trim();
+            const status = document.querySelector('input[name="slideTaskStatus"]:checked').value;
+            const priority = document.querySelector('input[name="slideTaskPriority"]:checked').value;
+            const assignedTo = document.getElementById('slideAssignedTo').value.trim();
+            const dueDate = document.getElementById('slideDueDate').value;
+
+            if (!title) {
+                showNotification('Please enter a task title', 'error');
+                return;
+            }
+
+            if (currentEditId) {
+                // EDIT MODE - Update existing task
+                const taskIndex = tasks.findIndex(t => t.id === currentEditId);
+                if (taskIndex !== -1) {
+                    tasks[taskIndex].title = title;
+                    tasks[taskIndex].desc = desc;
+                    tasks[taskIndex].status = status;
+                    tasks[taskIndex].priority = priority;
+                    tasks[taskIndex].assignedTo = assignedTo;
+                    tasks[taskIndex].dueDate = dueDate;
+                    tasks[taskIndex].timestamp = Date.now();
+                    showNotification('Task updated successfully', 'success');
+                }
+            } else {
+                // CREATE MODE - Add new task
+                const newTask = {
+                    id: Date.now(),
+                    title,
+                    desc,
+                    status,
+                    priority,
+                    date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+                    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                    timestamp: Date.now(),
+                    assignedTo,
+                    dueDate,
+                    folderId: currentFolderId
+                };
+
+                tasks.push(newTask);
+                showNotification('Task created successfully', 'success');
+            }
+
+            save();
+            closeSlidePanel();
+        }
+        // --- DELETE MODAL FUNCTIONS ---
+
+        function deleteTaskPrompt() {
+            taskToDelete = currentViewTaskId;
+            const task = tasks.find(t => t.id === taskToDelete);
+            if (task) {
+                document.getElementById('deleteTaskName').textContent = task.title;
+                document.getElementById('deleteModalOverlay').classList.add('active');
+                lucide.createIcons();
+            }
+        }
+
+        function closeDeleteModal(event) {
+            if (event && event.target !== document.getElementById('deleteModalOverlay')) return;
+            document.getElementById('deleteModalOverlay').classList.remove('active');
+            taskToDelete = null;
+        }
+
+        function confirmDelete() {
+            if (taskToDelete) {
+                tasks = tasks.filter(t => t.id !== taskToDelete);
+                notifications = notifications.filter(n => n.taskId !== taskToDelete);
+                localStorage.setItem('zenith_notifications', JSON.stringify(notifications));
+                save();
+                closeViewModal();
+                closeDeleteModal();
+                showNotification('Task deleted successfully', 'success');
+            }
+        }
+
+        // --- DUE DATE UTILITIES ---
+
+        function formatDueDate(dateString) {
+            if (!dateString) return null;
+            const date = new Date(dateString);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            date.setHours(0, 0, 0, 0);
+
+            const diffTime = date - today;
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+            const options = { month: 'short', day: 'numeric', year: 'numeric' };
+            const formatted = date.toLocaleDateString('en-US', options);
+
+            let label = '';
+            let status = '';
+
+            if (diffDays < 0) {
+                label = `${Math.abs(diffDays)} days overdue`;
+                status = 'overdue';
+            } else if (diffDays === 0) {
+                label = 'Due today';
+                status = 'soon';
+            } else if (diffDays === 1) {
+                label = 'Due tomorrow';
+                status = 'soon';
+            } else if (diffDays <= 3) {
+                label = `${diffDays} days left`;
+                status = 'soon';
+            } else {
+                label = `${diffDays} days left`;
+                status = 'upcoming';
+            }
+
+            return { formatted, label, status, diffDays };
+        }
+
+        // --- RENDERING ---
+
+        function render() {
+            const cols = {
+                todo: document.getElementById('column-todo'),
+                progress: document.getElementById('column-progress'),
+                review: document.getElementById('column-review'),
+                completed: document.getElementById('column-completed')
+            };
+
+            Object.values(cols).forEach(c => c.innerHTML = '');
+
+            let displayTasks = tasks;
+            if (currentFolderId !== null) {
+                displayTasks = tasks.filter(t => t.folderId === currentFolderId || t.id === currentFolderId);
+            }
+
+            const counts = { todo: 0, progress: 0, review: 0, completed: 0 };
+            displayTasks.forEach(t => { if (counts[t.status] !== undefined) counts[t.status]++; });
+
+            document.getElementById('count-todo').textContent = counts.todo;
+            document.getElementById('count-progress').textContent = counts.progress;
+            document.getElementById('count-review').textContent = counts.review;
+            document.getElementById('count-completed').textContent = counts.completed;
+            document.getElementById('sidebarCount').textContent = displayTasks.length;
+            document.getElementById('taskCount').textContent = `${displayTasks.length} tasks in ${currentFolderName}`;
+
+            displayTasks.forEach((task) => {
+                const card = createTaskCard(task);
+                if (cols[task.status]) cols[task.status].appendChild(card);
+            });
+
+            Object.keys(cols).forEach(key => {
+                if (cols[key].children.length === 0) {
+                    cols[key].innerHTML = `<div class="empty-state"><div class="text-center"><i data-lucide="inbox" size="32" class="mx-auto mb-2 opacity-50"></i><p>No tasks yet</p></div></div>`;
+                }
+            });
+
+            renderSidebar();
+            updateNotificationCount();
+            lucide.createIcons();
+        }
+
+        function createTaskCard(task) {
+            const card = document.createElement('div');
+            card.className = 'task-card';
+            card.draggable = true;
+            card.dataset.taskId = task.id;
+            card.ondragstart = (e) => handleDragStart(e, task.id);
+            card.ondragend = handleDragEnd;
+
+            card.onclick = (e) => {
+                if (!draggedTaskId) {
+                    openViewModal(task);
+                }
+            };
+
+            const priorityClass = task.priority === 'high' ? 'priority-high' :
+                task.priority === 'medium' ? 'priority-medium' : 'priority-low';
+
+            // Status icons - play-circle for progress
+            const statusIcons = {
+                todo: 'circle',
+                progress: 'play-circle',
+                review: 'eye',
+                completed: 'check-circle-2'
+            };
+            const statusIcon = statusIcons[task.status] || 'circle';
+
+            // Due date display
+            let dueDateHtml = '';
+            if (task.dueDate) {
+                const dueInfo = formatDueDate(task.dueDate);
+                if (dueInfo) {
+                    const badgeClass = dueInfo.status === 'overdue' ? 'due-date-overdue' :
+                        dueInfo.status === 'soon' ? 'due-date-soon' : 'due-date-upcoming';
+                    dueDateHtml = `
+                        <span class="due-date-badge ${badgeClass}">
+                            <i data-lucide="calendar" size="12"></i>
+                            ${dueInfo.formatted}
+                        </span>
+                    `;
+                }
+            }
+
+            const sourceBadge = task.source === 'dashboard' ?
+                `<span class="text-[10px] bg-blue-100 text-blue-600 px-2 py-0.5 rounded-full ml-2">From Dashboard</span>` : '';
+
+            card.innerHTML = `
+                <div class="p-4 lg:p-5">
+                    <div class="flex justify-between items-start mb-3 pointer-events-none">
+                        <div class="flex items-center flex-wrap gap-1">
+                            <span class="priority-badge ${priorityClass}">${task.priority}</span>
+                            ${sourceBadge}
+                        </div>
+                        <button onclick="event.stopPropagation(); deleteTaskFromCard(${task.id})" class="text-gray-300 hover:text-red-500 transition-colors pointer-events-auto p-1 -mr-1 rounded-lg hover:bg-red-50 flex-shrink-0">
+                            <i data-lucide="trash-2" size="14"></i>
+                        </button>
+                    </div>
+                    
+                    <h3 class="task-title-h3 pointer-events-none">${task.title}</h3>
+                    
+                    <p class="text-sm text-gray-500 line-clamp-2 mb-4 pointer-events-none leading-relaxed">${task.desc}</p>
+                    
+                    <div class="flex items-center justify-between pt-3 border-t border-gray-100 pointer-events-none">
+                        <div class="flex -space-x-1.5">
+                            <div class="w-6 h-6 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 border-2 border-white flex items-center justify-center text-[9px] text-white font-bold shadow-sm">
+                                ${task.assignedTo ? task.assignedTo.split(' ').map(n => n[0]).join('') : 'UN'}
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs text-gray-400 font-medium flex-wrap justify-end">
+                            ${dueDateHtml}
+                            <span class="flex items-center gap-1">
+                                <i data-lucide="${statusIcon}" size="12"></i>
+                                <span>${task.date}</span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            return card;
+        }
+
+        function deleteTaskFromCard(taskId) {
+            taskToDelete = taskId;
+            const task = tasks.find(t => t.id === taskId);
+            if (task) {
+                document.getElementById('deleteTaskName').textContent = task.title;
+                document.getElementById('deleteModalOverlay').classList.add('active');
+                lucide.createIcons();
+            }
+        }
+
+        // --- SIDEBAR LOGIC ---
+
+        function renderSidebar() {
+            const tree = document.getElementById('sidebarTree');
+            const folderNameEl = document.getElementById('folderName');
+
+            folderNameEl.textContent = currentFolderName;
+
+            let sidebarTasks = [];
+            if (currentFolderId === null) {
+                sidebarTasks = [...tasks].sort((a, b) => b.timestamp - a.timestamp).slice(0, 10);
+            } else {
+                sidebarTasks = tasks.filter(t => t.folderId === currentFolderId || t.id === currentFolderId)
+                    .sort((a, b) => b.timestamp - a.timestamp);
+            }
+
+            if (sidebarTasks.length === 0) {
+                tree.innerHTML = `
+                    <div class="tree-item">
+                        <div class="flex items-center gap-2 px-3 py-3 text-gray-400 text-xs italic">
+                            <i data-lucide="inbox" size="12"></i>
+                            <span>No tasks in this folder</span>
+                        </div>
+                    </div>
+                `;
+            } else {
+                tree.innerHTML = sidebarTasks.map(task => `
+                    <div class="tree-item">
+                        <div onclick="openViewModalById(${task.id})" class="flex items-center gap-2 px-3 py-2 hover:bg-white/80 rounded-lg transition-all truncate cursor-pointer group">
+                            <i data-lucide="file-text" size="12" class="text-blue-400 group-hover:text-blue-600"></i>
+                            <span class="text-[12px] text-[#3f3f46] truncate group-hover:text-gray-900">${task.title}</span>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            if (isFolderOpen) {
+                const wrapper = document.getElementById('treeWrapper');
+                wrapper.style.maxHeight = '500px';
+                wrapper.style.opacity = '1';
+            }
+        }
+
+        function filterSidebar() {
+            const query = document.getElementById('sidebarSearch').value.toLowerCase();
+            const items = document.querySelectorAll('.tree-item');
+            items.forEach(item => {
+                const text = item.textContent.toLowerCase();
+                item.style.display = text.includes(query) ? 'block' : 'none';
+            });
+        }
+
+        // --- MODAL OPERATIONS ---
+
+        function openViewModalById(taskId) {
+            const task = tasks.find(t => t.id === taskId);
+            if (task) openViewModal(task);
+        }
+
+        function openAddModal() {
+            openSlidePanel();
+        }
+
+        function openEditModal(task) {
+            openSlidePanel(task.id);
+        }
+
+        function openViewModal(task) {
+            currentViewTaskId = task.id;
+            document.getElementById('viewTaskTitle').textContent = task.title;
+            document.getElementById('viewTaskDesc').textContent = task.desc || 'No description provided';
+            document.getElementById('viewTaskDate').innerHTML = `<i data-lucide="calendar" size="14"></i><span>${task.date} at ${task.time}</span>`;
+            document.getElementById('viewAssignedTo').textContent = task.assignedTo || 'Unassigned';
+
+            if (task.assignedTo) {
+                const initials = task.assignedTo.split(' ').map(n => n[0]).join('');
+                document.getElementById('assignedToInitial').textContent = initials;
+            } else {
+                document.getElementById('assignedToInitial').textContent = 'UN';
+            }
+
+            const dueDateContainer = document.getElementById('dueDateContainer');
+            const dueDateEl = document.getElementById('viewTaskDueDate');
+            const dueDateLabel = document.getElementById('dueDateLabel');
+
+            if (task.dueDate) {
+                const dueInfo = formatDueDate(task.dueDate);
+                if (dueInfo) {
+                    dueDateContainer.classList.remove('hidden');
+                    dueDateEl.textContent = dueInfo.formatted;
+                    dueDateLabel.textContent = dueInfo.label;
+
+                    dueDateEl.className = 'text-lg font-bold ' +
+                        (dueInfo.status === 'overdue' ? 'text-red-600' :
+                            dueInfo.status === 'soon' ? 'text-amber-600' : 'text-blue-600');
+                }
+            } else {
+                dueDateContainer.classList.add('hidden');
+            }
+
+            const priorityEl = document.getElementById('viewTaskPriority');
+            priorityEl.textContent = task.priority + ' Priority';
+            priorityEl.className = `priority-badge priority-${task.priority}`;
+
+            document.getElementById('viewTaskModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('viewModalContent').classList.add('scale-100'), 10);
+            lucide.createIcons();
+        }
+
+        function editCurrentTask() {
+            const task = tasks.find(t => t.id === currentViewTaskId);
+            if (task) {
+                closeViewModal();
+                setTimeout(() => openSlidePanel(task.id), 100);
+            }
+        }
+
+        function closeViewModal() {
+            document.getElementById('viewModalContent').classList.remove('scale-100');
+            setTimeout(() => {
+                document.getElementById('viewTaskModal').classList.add('hidden');
+                currentViewTaskId = null;
+            }, 200);
+        }
+
+        // --- DRAG AND DROP ---
+
+        function handleDragStart(e, taskId) {
+            draggedTaskId = taskId;
+            draggedElement = e.target;
+            e.target.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', taskId);
+
+            setTimeout(() => {
+                e.target.style.opacity = '0.7';
+            }, 0);
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            const column = e.currentTarget;
+            column.classList.add('drag-over');
+            return false;
+        }
+
+        function handleDragLeave(e) {
+            const column = e.currentTarget;
+            if (!column.contains(e.relatedTarget)) {
+                column.classList.remove('drag-over');
+            }
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const column = e.currentTarget;
+            column.classList.remove('drag-over');
+
+            const newStatus = column.dataset.status;
+            const taskId = parseInt(draggedTaskId);
+
+            if (taskId && newStatus) {
+                const taskIndex = tasks.findIndex(t => t.id === taskId);
+                if (taskIndex !== -1 && tasks[taskIndex].status !== newStatus) {
+                    tasks[taskIndex].status = newStatus;
+                    if (newStatus === 'completed') {
+                        triggerConfetti();
+                    }
+                    save();
+                }
+            }
+            return false;
+        }
+
+        function handleDragEnd(e) {
+            e.target.classList.remove('dragging');
+            e.target.style.opacity = '1';
+            draggedTaskId = null;
+            draggedElement = null;
+            document.querySelectorAll('.kanban-column').forEach(col => {
+                col.classList.remove('drag-over');
+            });
+        }
+
+        function triggerConfetti() {
+            const colors = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#6366f1', '#ec4899'];
+            for (let i = 0; i < 60; i++) {
+                const confetti = document.createElement('div');
+                confetti.className = 'confetti';
+                confetti.style.left = Math.random() * 100 + 'vw';
+                confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                confetti.style.animationDuration = (Math.random() * 2 + 2) + 's';
+                confetti.style.opacity = Math.random();
+                document.body.appendChild(confetti);
+                setTimeout(() => confetti.remove(), 4000);
+            }
+        }
+
+        // --- NOTIFICATION SYSTEM ---
+
+        function toggleNotifications() {
+            const panel = document.getElementById('notificationPanel');
+            panel.classList.toggle('show');
+
+            if (panel.classList.contains('show')) {
+                renderNotifications();
+            }
+        }
+
+        function renderNotifications() {
+            const list = document.getElementById('notificationList');
+            const subtitle = document.getElementById('notificationSubtitle');
+
+            const unreadCount = notifications.filter(n => !n.read).length;
+            subtitle.textContent = unreadCount > 0 ? `You have ${unreadCount} unread notification${unreadCount > 1 ? 's' : ''}` : 'Stay updated with your tasks';
+
+            if (notifications.length === 0) {
+                list.innerHTML = `
+                    <div class="p-8 text-center text-gray-400">
+                        <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <i data-lucide="bell-off" size="24" class="opacity-50"></i>
+                        </div>
+                        <p class="font-medium">No notifications yet</p>
+                        <p class="text-sm mt-1">You're all caught up!</p>
+                    </div>
+                `;
+            } else {
+                list.innerHTML = notifications.map(notif => {
+                    const task = tasks.find(t => t.id === notif.taskId);
+                    const timeAgo = getTimeAgo(notif.timestamp);
+
+                    return `
+                        <div class="notification-item ${!notif.read ? 'unread' : ''}" onclick="viewNotificationTask(${notif.taskId}, ${notif.id})">
+                            <div class="flex items-start gap-3">
+                                <div class="w-10 h-10 rounded-full ${!notif.read ? 'bg-blue-100' : 'bg-gray-100'} flex items-center justify-center flex-shrink-0">
+                                    <i data-lucide="${!notif.read ? 'alert-circle' : 'check-circle'}" size="18" class="${!notif.read ? 'text-blue-600' : 'text-gray-500'}"></i>
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <h4 class="font-semibold text-gray-900 text-sm">${notif.title}</h4>
+                                    <p class="text-sm text-gray-600 mt-1 line-clamp-2">${notif.message}</p>
+                                    <p class="text-xs text-gray-400 mt-2 font-medium">${timeAgo}</p>
+                                </div>
+                                ${!notif.read ? '<div class="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0 mt-2"></div>' : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            lucide.createIcons();
+        }
+
+        function getTimeAgo(timestamp) {
+            const seconds = Math.floor((Date.now() - timestamp) / 1000);
+
+            if (seconds < 60) return 'Just now';
+            const minutes = Math.floor(seconds / 60);
+            if (minutes < 60) return `${minutes}m ago`;
+            const hours = Math.floor(minutes / 60);
+            if (hours < 24) return `${hours}h ago`;
+            const days = Math.floor(hours / 24);
+            return `${days}d ago`;
+        }
+
+        function viewNotificationTask(taskId, notificationId) {
+            const task = tasks.find(t => t.id === taskId);
+            if (task) {
+                const notif = notifications.find(n => n.id === notificationId);
+                if (notif) {
+                    notif.read = true;
+                    localStorage.setItem('zenith_notifications', JSON.stringify(notifications));
+                    updateNotificationCount();
+                    renderNotifications();
+                }
+
+                document.getElementById('notificationPanel').classList.remove('show');
+                openViewModal(task);
+            }
+        }
+
+        function clearAllNotifications() {
+            notifications = [];
+            localStorage.setItem('zenith_notifications', JSON.stringify(notifications));
+            renderNotifications();
+            updateNotificationCount();
+        }
+
+        function updateNotificationCount() {
+            const unreadCount = notifications.filter(n => !n.read).length;
+            const badge = document.getElementById('notificationCount');
+
+            if (unreadCount > 0) {
+                badge.textContent = unreadCount > 99 ? '99+' : unreadCount;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        // --- UTILITY FUNCTIONS ---
+
+        function quickAdd(status) {
+            openSlidePanel();
+            setTimeout(() => {
+                document.querySelector(`input[name="slideTaskStatus"][value="${status}"]`).checked = true;
+            }, 100);
+        }
+
+        function save() {
+            localStorage.setItem('zenith_kanban_tasks', JSON.stringify(tasks));
+            render();
+        }
+
+        // --- EVENT LISTENERS ---
+
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'zenith_kanban_tasks') {
+                tasks = JSON.parse(e.newValue) || [];
+                render();
+            } else if (e.key === 'zenith_notifications') {
+                notifications = JSON.parse(e.newValue) || [];
+                updateNotificationCount();
+            }
+        });
+
+        window.onclick = (e) => {
+            const viewModal = document.getElementById('viewTaskModal');
+            const notificationPanel = document.getElementById('notificationPanel');
+
+            if (e.target === viewModal) closeViewModal();
+
+            if (!notificationPanel.contains(e.target) && !e.target.closest('button[onclick="toggleNotifications()"]')) {
+                notificationPanel.classList.remove('show');
+            }
+        };
+
+        window.onload = () => {
+            checkDashboardAssignment();
+
+            const params = new URLSearchParams(window.location.search);
+            const fromTaskId = params.get('from');
+            const viewTaskId = params.get('view');
+
+            if (fromTaskId) {
+                const fromTask = tasks.find(t => t.id === parseInt(fromTaskId));
+                if (fromTask) {
+                    currentFolderId = parseInt(fromTaskId);
+                    currentFolderName = fromTask.title;
+                }
+            }
+
+            render();
+
+            setTimeout(() => {
+                const pill = document.getElementById('navPill');
+                const active = document.querySelector('.icon-box.active');
+                if (pill && active) {
+                    pill.style.opacity = '1';
+                    pill.style.transform = `translateY(${active.offsetTop + 20}px)`;
+                }
+            }, 100);
+
+            if (viewTaskId) {
+                const task = tasks.find(t => t.id === parseInt(viewTaskId));
+                if (task) {
+                    setTimeout(() => openViewModal(task), 300);
+                }
+            }
+        };
+
+    </script>
+</body>
+
+</html>

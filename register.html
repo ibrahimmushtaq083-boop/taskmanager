@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kanban</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-[#f8fafc] min-h-screen flex items-center justify-center relative">
+
+    <!-- BACKGROUND -->
+    <div class="absolute inset-0 bg-cover bg-center -z-10" style="background-image: linear-gradient(120deg, rgba(0,0,0,.11), rgba(0,0,0,.7)),
+         url('https://cdn.wallpapersafari.com/14/50/1wZGBE.jpg');">
+    </div>
+
+    <!-- SIGN UP CARD -->
+    <div class="w-[500px] rounded-3xl p-6
+                bg-[#f8fafc] backdrop-blur-xl
+                border border-white/40
+                shadow-[0_20px_40px_rgba(0,0,0,0.2)]">
+
+        <h2 class="text-3xl font-semibold text-gray-900 mb-2 text-center">
+            Create Account
+        </h2>
+        <p class="text-gray-500 mb-4 text-sm md:text-base text-center">
+            Sign up to manage your projects and tasks efficiently.
+        </p>
+
+        <!-- Error Message -->
+        <div id="error-message" class="hidden mb-4 p-3 rounded-lg bg-red-100 text-red-700 text-sm text-center"></div>
+
+        <form id="register-form" class="space-y-4">
+
+            <!-- NAME -->
+            <div>
+                <label class="text-sm font-medium text-gray-700">Full Name</label>
+                <input type="text" id="name" placeholder="John Doe" required class="w-full mt-1 px-3 py-2.5
+                     rounded-xl bg-white
+                     border border-gray-200
+                     focus:border-black focus:ring-2 focus:ring-black/20
+                     outline-none transition" />
+            </div>
+
+            <!-- EMAIL -->
+            <div>
+                <label class="text-sm font-medium text-gray-700">Email</label>
+                <input type="email" id="email" placeholder="you@example.com" required class="w-full mt-1 px-3 py-2.5
+                     rounded-xl bg-white
+                     border border-gray-200
+                     focus:border-black focus:ring-2 focus:ring-black/20
+                     outline-none transition" />
+            </div>
+
+            <!-- PASSWORD -->
+            <div>
+                <label class="text-sm font-medium text-gray-700">Password</label>
+                <input type="password" id="password" placeholder="••••••••" required minlength="6" class="w-full mt-1 px-3 py-2.5
+                     rounded-xl bg-white
+                     border border-gray-200
+                     focus:border-black focus:ring-2 focus:ring-black/20
+                     outline-none transition" />
+            </div>
+
+            <!-- CONFIRM PASSWORD -->
+            <div>
+                <label class="text-sm font-medium text-gray-700">Confirm Password</label>
+                <input type="password" id="confirmPassword" placeholder="••••••••" required class="w-full mt-1 px-3 py-2.5
+                     rounded-xl bg-white
+                     border border-gray-200
+                     focus:border-black focus:ring-2 focus:ring-black/20
+                     outline-none transition" />
+            </div>
+
+            <!-- SIGN UP BUTTON -->
+            <button type="submit" class="w-full py-3 rounded-full
+                   bg-black text-white
+                   font-medium tracking-wide
+                   hover:bg-neutral-800 transition">
+                Sign Up
+            </button>
+
+            <!-- DIVIDER -->
+            <div class="flex items-center gap-3 text-sm text-gray-400">
+                <div class="flex-1 h-px bg-gray-200"></div>
+                or continue with
+                <div class="flex-1 h-px bg-gray-200"></div>
+            </div>
+
+            <!-- GOOGLE -->
+            <button type="button" onclick="handleGoogleRegister()" class="w-full py-3 rounded-full
+                   border border-gray-200
+                   flex items-center justify-center gap-3
+                   hover:bg-gray-50 transition">
+                <img src="https://www.svgrepo.com/show/475656/google-color.svg" class="w-5" />
+                Continue with Google
+            </button>
+
+            <!-- LOGIN LINK -->
+            <p class="text-center text-sm md:text-base text-gray-600 mt-3">
+                Already have an account?
+                <a href="login.html" class="font-semibold text-black hover:underline">
+                    Log in here
+                </a>
+            </p>
+
+        </form>
+    </div>
+
+    <script src="auth.js"></script>
+    <script src="guard.js"></script>
+    <script>
+        document.getElementById('register-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const name = document.getElementById('name').value;
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+            const errorDiv = document.getElementById('error-message');
+            
+            if (password !== confirmPassword) {
+                errorDiv.textContent = "Passwords don't match";
+                errorDiv.classList.remove('hidden');
+                return;
+            }
+            
+            const result = register(name, email, password);
+            
+            if (result.success) {
+                // Store verification code for demo display
+                sessionStorage.setItem('verificationCode', result.verificationCode);
+                showToast('Account created! Redirecting to verification...', 'success');
+                setTimeout(() => {
+                    window.location.href = 'verify.html';
+                }, 1000);
+            } else {
+                errorDiv.textContent = result.error;
+                errorDiv.classList.remove('hidden');
+            }
+        });
+        
+        function handleGoogleRegister() {
+            showToast('Google signup coming soon!', 'info');
+        }
+    </script>
+</body>
+
+</html>
